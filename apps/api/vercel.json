@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "cd ../.. && pnpm install",
-  "buildCommand": "cd ../.. && pnpm db:generate && pnpm db:push && pnpm turbo run build --filter=@jobos/api --filter=@jobos/database --filter=@jobos/shared --filter=@jobos/types --filter=@jobos/utils --filter=@jobos/prompts",
+  "buildCommand": "cd ../.. && pnpm db:generate && pnpm turbo run build --filter=@jobos/api --filter=@jobos/database --filter=@jobos/shared --filter=@jobos/types --filter=@jobos/utils --filter=@jobos/prompts",
   "framework": "nestjs"
 }
