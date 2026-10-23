@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@clerk/nextjs';
 import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from '@/lib/api';
 import type { UserProfile } from '@jobos/types';
@@ -10,11 +11,13 @@ import { Button, Skeleton } from '@jobos/ui';
 export function OnboardingGuard({ children }: { children: React.ReactNode }) {
   const api = useApiClient();
   const router = useRouter();
+  const { isLoaded, isSignedIn } = useAuth();
 
   const { data: user, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['user'],
     queryFn: () => api.get<UserProfile>('/users/me'),
     retry: 1,
+    enabled: isLoaded && isSignedIn,
   });
 
   useEffect(() => {
@@ -23,7 +26,7 @@ export function OnboardingGuard({ children }: { children: React.ReactNode }) {
     }
   }, [user, isLoading, router]);
 
-  if (isLoading) {
+  if (!isLoaded || !isSignedIn || isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center p-6">
         <Skeleton className="h-8 w-48" />
@@ -45,7 +48,12 @@ export function OnboardingGuard({ children }: { children: React.ReactNode }) {
           <ul className="mt-2 list-inside list-disc space-y-1">
             <li>Start the API: <code className="text-foreground">pnpm dev:api</code></li>
             <li>Start Docker: <code className="text-foreground">pnpm docker:up</code></li>
-            <li>API URL: {process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? '/jobos-api' : 'http://localhost:3001')}</li>
+            <li>
+              On Vercel: set <code className="text-foreground">NEXT_PUBLIC_API_URL</code> to{' '}
+              <code className="text-foreground">/jobos-api</code> and ensure{' '}
+              <code className="text-foreground">API_PROXY_TARGET</code> points at a running API.
+            </li>
+            <li>Local: run <code className="text-foreground">pnpm dev:stack</code> (web + API on :3001)</li>
           </ul>
         </div>
         <Button size="sm" onClick={() => refetch()}>

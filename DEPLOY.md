@@ -74,9 +74,65 @@ In [Clerk Dashboard](https://dashboard.clerk.com) → your application:
 3. After auth → `/dashboard` or `/onboarding` on the web URL.
 4. Visiting web `/` redirects to `NEXT_PUBLIC_LANDING_URL`.
 
-## Later: API
+## 6. API on Vercel (recommended)
 
-When the API is hosted, set `NEXT_PUBLIC_API_URL` on the web project to the public API base URL, redeploy web, and configure API CORS with `NEXT_PUBLIC_WEB_URL` and `NEXT_PUBLIC_LANDING_URL`.
+The web app calls the API through **`/jobos-api`** (see `apps/web/next.config.js`). Point that proxy at a live NestJS deployment.
+
+### 6a. Create `job-engineer-api` project
+
+1. [vercel.com/new](https://vercel.com/new) → same GitHub repo as web.
+2. **Project name:** `job-engineer-api`
+3. **Root Directory:** `apps/api`
+4. **Framework:** NestJS (from [`apps/api/vercel.json`](apps/api/vercel.json))
+5. Enable **Include source files outside of the Root Directory**.
+
+### 6b. Storage (required)
+
+The API needs **Postgres** and **Redis** in the cloud (not `localhost`):
+
+1. Vercel → **Storage** / **Marketplace** → **Neon** → create DB → link to **`job-engineer-api`** (`DATABASE_URL`).
+2. **Upstash Redis** → link to **`job-engineer-api`** (`REDIS_URL`).
+
+Run `pnpm db:push` locally once against the Neon URL if the first deploy fails on schema.
+
+### 6c. API environment variables
+
+On **`job-engineer-api`** (Production + Preview), set at minimum:
+
+| Name | Value |
+| ---- | ----- |
+| `CLERK_SECRET_KEY` | Same as web project |
+| `NEXT_PUBLIC_WEB_URL` | `https://job-engineer-web.vercel.app` |
+| `NEXT_PUBLIC_LANDING_URL` | Your landing production URL |
+| `DATABASE_URL` | From Neon integration |
+| `REDIS_URL` | From Upstash integration |
+| `UPLOAD_DIR` | `/tmp/jobos-uploads` |
+| AI vars | Copy from root `.env` (`AI_PROVIDER`, `AI_API_KEY`, …) |
+
+Generate a checklist from local `.env`:
+
+```bash
+node scripts/sync-vercel-api-env.mjs
+```
+
+Deploy **`job-engineer-api`** and verify:
+
+`https://job-engineer-api.vercel.app/api/v1/health`
+
+### 6d. Wire the web proxy
+
+On **`job-engineer-web`** (Production + Preview):
+
+| Name | Value |
+| ---- | ----- |
+| `API_PROXY_TARGET` | `https://job-engineer-api.vercel.app` |
+| `NEXT_PUBLIC_API_URL` | `/jobos-api` or **unset** (browser must not use `http://` VPS URLs) |
+
+**Redeploy web** after changing env vars.
+
+### Alternative: VPS backend
+
+See [`deploy/backend/install-and-run.sh`](deploy/backend/install-and-run.sh) and `scripts/remote-deploy.py`. Set `API_PROXY_TARGET` to your public API base (e.g. `http://YOUR_VPS:3011`) only if the port is reachable from Vercel (firewall + HTTP). Prefer HTTPS or the Vercel-hosted API above.
 
 ## Troubleshooting
 

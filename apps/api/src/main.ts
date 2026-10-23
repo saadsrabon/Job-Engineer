@@ -25,6 +25,8 @@ async function bootstrap() {
     ) => {
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
+      // Vercel preview + production frontends (same Clerk app)
+      if (/^https:\/\/([a-z0-9-]+\.)*vercel\.app$/i.test(origin)) return callback(null, true);
       // Chrome extension popup/content scripts
       if (origin.startsWith('chrome-extension://')) return callback(null, true);
       callback(null, false);
