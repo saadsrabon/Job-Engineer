@@ -1,0 +1,20 @@
+[
+  { "match": "delve|delves|delving", "fix": "say what you actually look at" },
+  { "match": "leverage|leverages|leveraging|utilize|utilizes|utilizing", "fix": "use" },
+  { "match": "seamless|seamlessly|effortless|effortlessly", "fix": "describe what happens, or cut" },
+  { "match": "game[- ]changer|game[- ]changing|cutting[- ]edge|next[- ]level|revolutionary", "fix": "give the fact that would make someone think so" },
+  { "match": "robust|comprehensive|holistic", "fix": "name what it covers" },
+  { "match": "tapestry|testament to|ever[- ]evolving|fast[- ]paced world|digital landscape", "fix": "cut" },
+  { "match": "unlock|unleash|elevate your|supercharge", "fix": "name the result" },
+  { "match": "it'?s (important|worth) (to note|noting)( that)?", "fix": "just say it" },
+  { "match": "in (conclusion|summary)|at the end of the day", "fix": "stop when you are done" },
+  { "match": "(it'?s|this is|that'?s) not (just|only|merely)", "fix": "say what it is, skip what it is not" },
+  { "match": "not only [^.!?\\n]{1,80} but also", "fix": "join the two points with 'and'" },
+  { "match": "here'?s the (thing|kicker|catch)|let that sink in|let'?s dive in", "fix": "open with the point" },
+  { "match": "moreover|furthermore|additionally", "fix": "start with the subject" },
+  { "match": "(plays|play|playing) an? (crucial|vital|pivotal|key) role", "fix": "say what it does" },
+  { "match": "great question|i hope this helps|as an ai", "fix": "chatbot leftovers: cut" },
+  { "match": "আজকের (এই )?দ্রুত পরিবর্তনশীল", "fix": "সরাসরি মূল কথা দিয়ে শুরু করুন" },
+  { "match": "উপসংহারে বলা যায়|পরিশেষে বলা যায়", "fix": "বাদ দিন" },
+  { "match": "গুরুত্বপূর্ণ ভূমিকা পালন কর(ে|ছে)", "fix": "ঠিক কী কাজ করে সেটা বলুন" }
+]
