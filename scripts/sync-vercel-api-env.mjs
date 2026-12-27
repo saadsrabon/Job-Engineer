@@ -42,16 +42,18 @@ const keys = [
   'AI_MAX_TOKENS_JOB_ANALYZER',
   'AI_MAX_TOKENS_EMAIL_WRITER',
   'OPENROUTER_API_KEY',
-  'OPENROUTER_RESUME_PARSER_MAX_TOKENS',
   'OPENROUTER_RESUME_PARSER_MODEL',
   'ADMIN_EMAILS',
+  'CORS_ORIGINS',
+  'EXTENSION_IDS',
+  'CLERK_AUTHORIZED_PARTIES',
+  'AI_RATE_LIMIT_PER_HOUR',
 ];
 
 const defaults = {
   NEXT_PUBLIC_WEB_URL: 'https://job-engineer-web.vercel.app',
   NEXT_PUBLIC_LANDING_URL: 'https://job-engineer-landing-7mxt.vercel.app',
   NODE_ENV: 'production',
-  UPLOAD_DIR: '/tmp/jobos-uploads',
 };
 
 console.log('# Set these on Vercel project: job-engineer-api (Production + Preview)\n');

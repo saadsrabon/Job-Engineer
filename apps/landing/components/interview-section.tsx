@@ -4,7 +4,7 @@ import { FeatureScreenshot } from '@/components/feature-screenshot';
 import { SectionEyebrow } from '@/components/story-chapter-header';
 import { InterviewsPreview } from '@/components/product-previews/interviews-preview';
 
-export function InterviewSection({ embedded = false }: { embedded?: boolean }) {
+export function InterviewSection() {
   return (
     <section className="relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-center px-4 py-8 sm:px-8 sm:py-10">
       <div className="mx-auto grid w-full max-w-5xl gap-12 lg:grid-cols-2 lg:items-center">

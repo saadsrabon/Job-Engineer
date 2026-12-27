@@ -37,6 +37,8 @@ pnpm dev:extension
        -d "{\"allowed_origins\":[\"chrome-extension://YOUR_EXTENSION_ID\"]}"
      ```
 
+   For a deployed API, also add the extension ID to `EXTENSION_IDS` in the API's environment.
+
 5. Start the stack:
 
 ```bash

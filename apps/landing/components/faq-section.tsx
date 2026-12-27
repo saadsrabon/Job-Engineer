@@ -32,7 +32,7 @@ const FAQ_ITEMS = [
   },
 ];
 
-export function FaqSection({ embedded = false }: { embedded?: boolean }) {
+export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (

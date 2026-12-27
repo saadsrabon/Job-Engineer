@@ -9,7 +9,10 @@ export class JobsRepository {
   findAll(userId: string) {
     return this.prisma.job.findMany({
       where: { userId },
-      include: { notes: { take: 1, orderBy: { createdAt: 'desc' } }, tags: { include: { tag: true } } },
+      include: {
+        notes: { take: 1, orderBy: { createdAt: 'desc' } },
+        tags: { include: { tag: true } },
+      },
       orderBy: { updatedAt: 'desc' },
     });
   }
@@ -28,13 +31,28 @@ export class JobsRepository {
   }
 
   create(userId: string, data: Record<string, unknown>) {
-    return this.prisma.job.create({
-      data: {
-        ...data,
-        userId,
-        stageHistory: { create: { toStage: (data.stage as PipelineStage) || PipelineStage.Saved } },
-      } as never,
-      include: { tags: { include: { tag: true } } },
+    return this.prisma.$transaction(async (tx) => {
+      const job = await tx.job.create({
+        data: {
+          ...data,
+          userId,
+          stageHistory: {
+            create: { toStage: (data.stage as PipelineStage) || PipelineStage.Saved },
+          },
+        } as never,
+        include: { tags: { include: { tag: true } } },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          userId,
+          type: 'job.created',
+          entityId: job.id,
+          message: `Added ${job.title} at ${job.company}`,
+        },
+      });
+
+      return job;
     });
   }
 
@@ -50,12 +68,15 @@ export class JobsRepository {
     return this.prisma.$transaction(async (tx) => {
       const job = await tx.job.findFirst({ where: { id, userId } });
       if (!job) return null;
+      const changed = job.stage !== stage;
 
       const updated = await tx.job.update({
         where: { id },
         data: { stage },
         include: { tags: { include: { tag: true } } },
       });
+
+      if (!changed) return updated;
 
       await tx.jobStageHistory.create({
         data: { jobId: id, fromStage: job.stage, toStage: stage },

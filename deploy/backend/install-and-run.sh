@@ -21,7 +21,7 @@ port_in_use() {
 pick_api_port() {
   local p="$1"
   while port_in_use "$p"; do
-    log "Port $p busy, trying next..."
+    log "Port $p busy, trying next..." >&2
     p=$((p + 1))
   done
   echo "$p"
@@ -72,7 +72,13 @@ if ! command -v docker >/dev/null 2>&1; then
   systemctl enable --now docker
 fi
 
-API_PORT="$(pick_api_port "$API_PORT")"
+# On a redeploy the port is busy because our own API is using it, so keep it.
+CURRENT_PORT="$(sed -n 's/^PORT=//p' .env | head -1)"
+if [[ -n "$CURRENT_PORT" ]] && pm2 describe jobos-api >/dev/null 2>&1; then
+  API_PORT="$CURRENT_PORT"
+else
+  API_PORT="$(pick_api_port "$API_PORT")"
+fi
 log "Using API port $API_PORT"
 
 if grep -q '^PORT=' .env; then
@@ -96,12 +102,11 @@ for i in $(seq 1 30); do
   sleep 2
 done
 
-mkdir -p uploads
-
 log "Installing dependencies..."
-pnpm install --no-frozen-lockfile
+pnpm install --frozen-lockfile
 
-log "Generating Prisma client..."
+log "Generating the Prisma client and updating the database schema..."
+pnpm db:generate
 pnpm db:push
 
 log "Building API, worker, and packages..."
@@ -115,5 +120,5 @@ API_PUBLIC="${JOBOS_PUBLIC_API_URL:-http://$(curl -s ifconfig.me 2>/dev/null || 
 
 log "Done."
 log "API listening on 0.0.0.0:${API_PORT} (paths under /api/v1)"
-log "Set Vercel NEXT_PUBLIC_API_URL=${API_PUBLIC}"
-log "Health check: curl -s ${API_PUBLIC}/api/v1/health || curl -s ${API_PUBLIC}/api/docs"
+log "Set API_PROXY_TARGET=${API_PUBLIC} on the Vercel web project"
+log "Health check: curl -s ${API_PUBLIC}/api/v1/health"

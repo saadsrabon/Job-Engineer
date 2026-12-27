@@ -5,6 +5,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useApiClient } from '@/lib/api';
 import type { InterviewCompanySummary, InterviewQuestionItem, InterviewProgressStats } from '@jobos/types';
+import { CoachAnswer } from '@/components/coach-answer';
 import {
   Button,
   Card,
@@ -221,9 +222,12 @@ export default function InterviewsPage() {
                     Next question
                   </Button>
                 ) : (
-                  <Badge variant="outline">Session complete</Badge>
+                  <Badge variant="outline">Last question</Badge>
                 )}
               </div>
+              {coachResult?.questionId === activeMockQuestion.id && (
+                <CoachAnswer answer={coachResult.answer} />
+              )}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -334,10 +338,7 @@ export default function InterviewsPage() {
                     </pre>
                   )}
                   {coachResult?.questionId === q.id && (
-                    <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
-                      <p className="font-medium">AI Coach</p>
-                      <p className="mt-1 whitespace-pre-wrap">{coachResult.answer}</p>
-                    </div>
+                    <CoachAnswer answer={coachResult.answer} />
                   )}
                 </div>
               ))

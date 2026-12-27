@@ -57,7 +57,7 @@ export function buildAutofillProfile(
   return {
     firstName,
     lastName,
-    fullName: user.name?.trim() || `${firstName} ${lastName}`.trim() || user.email,
+    fullName: user.name?.trim() || '',
     email: user.email,
     location: currentExperience?.location || undefined,
     linkedIn,

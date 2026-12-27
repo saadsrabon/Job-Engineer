@@ -96,43 +96,43 @@ export default function LandingPage() {
           </StoryPanel>
 
           <StoryPanel index={2} id="story-relate" variant="contrast" enterFrom="right" pinScroll="+=260%">
-            <CompareSection embedded />
+            <CompareSection />
           </StoryPanel>
 
           <StoryPanel index={3} id="story-profile" variant="contrast" enterFrom="left" pinScroll="+=220%">
-            <ResumePipelineSection embedded />
+            <ResumePipelineSection />
           </StoryPanel>
 
           <StoryPanel index={4} id="story-ai" variant="glow" enterFrom="right" pinScroll="+=220%">
-            <AiIntelligenceSection embedded />
+            <AiIntelligenceSection />
           </StoryPanel>
 
           <StoryPanel index={5} id="story-pipeline" fullBleed variant="glow" enterFrom="right" pinScroll="+=210%">
-            <CrmKanbanSection embedded />
+            <CrmKanbanSection />
           </StoryPanel>
 
           <StoryPanel index={6} id="story-prep" variant="muted" enterFrom="left" pinScroll="+=220%">
-            <InterviewSection embedded />
+            <InterviewSection />
           </StoryPanel>
 
           <StoryPanel index={7} id="story-email" variant="contrast" enterFrom="right" pinScroll="+=220%">
-            <EmailSection embedded />
+            <EmailSection />
           </StoryPanel>
 
           <StoryPanel index={8} id="story-progress" variant="contrast" enterFrom="right" pinScroll="+=220%">
-            <AnalyticsSection embedded />
+            <AnalyticsSection />
           </StoryPanel>
 
           <StoryPanel index={9} id="story-extension" variant="muted" enterFrom="left" pinScroll="+=220%">
-            <ExtensionSection embedded />
+            <ExtensionSection />
           </StoryPanel>
 
           <StoryPanel index={10} id="story-outcome" variant="glow" enterFrom="left" pinScroll="+=200%">
-            <OfferSection embedded />
+            <OfferSection />
           </StoryPanel>
 
           <StoryPanel index={11} id="story-faq" variant="muted" enterFrom="right" pinScroll="+=170%" cardClassName="pb-4">
-            <FaqSection embedded />
+            <FaqSection />
           </StoryPanel>
         </StoryScroll>
       </div>

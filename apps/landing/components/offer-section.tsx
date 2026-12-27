@@ -4,7 +4,7 @@ import { LandingCtaButton } from '@/components/landing-cta-button';
 import { webAppPaths } from '@/lib/web-app';
 import { LandingMarquee } from '@/components/landing-marquee';
 
-export function OfferSection({ embedded = false }: { embedded?: boolean }) {
+export function OfferSection() {
   return (
     <section className="relative flex min-h-[calc(100svh-3.5rem)] flex-col items-center justify-center px-4 py-8 sm:px-8 sm:py-10">
       <div

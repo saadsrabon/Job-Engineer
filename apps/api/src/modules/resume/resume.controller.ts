@@ -14,9 +14,9 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags, ApiConsumes } from '@nestjs/swagger';
-import { createReadStream } from 'fs';
-import { ResumeService } from './resume.service';
+import { MAX_UPLOAD_BYTES, ResumeService } from './resume.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
+import { UserRateLimitGuard } from '../../common/guards/user-rate-limit.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '@jobos/database';
 
@@ -30,8 +30,14 @@ export class ResumeController {
   @Post('upload')
   @HttpCode(202)
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('file'))
-  upload(@CurrentUser() user: User, @UploadedFile() file: Express.Multer.File) {
+  @UseGuards(UserRateLimitGuard)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+      defParamCharset: 'utf8',
+    }),
+  )
+  upload(@CurrentUser() user: User, @UploadedFile() file?: Express.Multer.File) {
     return this.service.upload(user.id, file).then((data) => ({ data }));
   }
 
@@ -67,10 +73,10 @@ export class ResumeController {
 
   @Get('export/download/:fileName')
   @Header('Content-Type', 'application/pdf')
-  downloadExport(@CurrentUser() user: User, @Param('fileName') fileName: string) {
-    const { filePath, fileName: safeName } = this.service.getExportFile(user.id, fileName);
-    return new StreamableFile(createReadStream(filePath), {
-      disposition: `attachment; filename="${safeName}"`,
+  async downloadExport(@CurrentUser() user: User, @Param('fileName') fileName: string) {
+    const file = await this.service.getExportFile(user.id, fileName);
+    return new StreamableFile(file.buffer, {
+      disposition: `attachment; filename="${file.fileName}"`,
     });
   }
 }

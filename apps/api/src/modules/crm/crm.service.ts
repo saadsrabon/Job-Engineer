@@ -23,15 +23,24 @@ export class CrmRepository {
   }
 
   createTag(userId: string, name: string, color?: string) {
-    return this.prisma.jobTag.create({ data: { userId, name, color: color || '#3B82F6' } });
+    // Creating a tag that already exists returns it, so the UI can attach it to the job.
+    return this.prisma.jobTag.upsert({
+      where: { userId_name: { userId, name } },
+      update: color ? { color } : {},
+      create: { userId, name, color: color || '#3B82F6' },
+    });
   }
 
   listTags(userId: string) {
-    return this.prisma.jobTag.findMany({ where: { userId } });
+    return this.prisma.jobTag.findMany({ where: { userId }, orderBy: { name: 'asc' } });
   }
 
   addTagToJob(jobId: string, tagId: string) {
-    return this.prisma.jobTagOnJob.create({ data: { jobId, tagId } });
+    return this.prisma.jobTagOnJob.upsert({
+      where: { jobId_tagId: { jobId, tagId } },
+      update: {},
+      create: { jobId, tagId },
+    });
   }
 
   removeTagFromJob(jobId: string, tagId: string) {

@@ -11,6 +11,7 @@ import { PRISMA } from '../../database/prisma.module';
 import { PrismaClient } from '@jobos/database';
 import { createAiClient, assertAiConfigured } from '@jobos/shared';
 import { EMAIL_WRITER_SYSTEM_PROMPT, buildEmailWriterUserPrompt } from '@jobos/prompts';
+import { toEmail } from '../ai/ai-output';
 import { truncate } from '@jobos/utils';
 import { CareerLibraryService } from '../career-library/career-library.service';
 import { JobsRepository } from '../jobs/jobs.repository';
@@ -73,18 +74,20 @@ export class EmailService {
     const client = createAiClient({ agent: 'email-writer' });
     let output: { subject: string; body: string };
     try {
-      output = await client.extractJson<{ subject: string; body: string }>([
-        { role: 'system', content: EMAIL_WRITER_SYSTEM_PROMPT },
-        {
-          role: 'user',
-          content: buildEmailWriterUserPrompt(
-            template.name,
-            truncate(JSON.stringify(career, null, 2), 12000),
-            { title: job.title, company: job.company, description: job.description },
-            user?.name,
-          ),
-        },
-      ]);
+      output = toEmail(
+        await client.extractJson<unknown>([
+          { role: 'system', content: EMAIL_WRITER_SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: buildEmailWriterUserPrompt(
+              template.name,
+              truncate(JSON.stringify(career, null, 2), 12000),
+              { title: job.title, company: job.company, description: job.description },
+              user?.name,
+            ),
+          },
+        ]),
+      );
     } catch (error) {
       if (error instanceof HttpException) throw error;
       const message = error instanceof Error ? error.message : 'AI request failed';

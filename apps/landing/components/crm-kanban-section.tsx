@@ -3,7 +3,7 @@
 import { SectionEyebrow } from '@/components/story-chapter-header';
 import { JobsKanbanPreview } from '@/components/product-previews/jobs-kanban-preview';
 
-export function CrmKanbanSection({ embedded = true }: { embedded?: boolean }) {
+export function CrmKanbanSection() {
   return (
     <section className="relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-center px-4 py-8 sm:px-8 sm:py-10">
       <div className="mx-auto w-full max-w-4xl text-center">

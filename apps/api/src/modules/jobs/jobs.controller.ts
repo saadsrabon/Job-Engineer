@@ -14,7 +14,7 @@ import { JobsService } from './jobs.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '@jobos/database';
-import { CreateJobDto } from './dto/create-job.dto';
+import { CreateJobDto, UpdateJobDto } from './dto/create-job.dto';
 import { UpdateJobStageDto } from './dto/update-job-stage.dto';
 
 @ApiTags('jobs')
@@ -45,16 +45,12 @@ export class JobsController {
   }
 
   @Patch(':id')
-  update(@CurrentUser() user: User, @Param('id') id: string, @Body() dto: CreateJobDto) {
+  update(@CurrentUser() user: User, @Param('id') id: string, @Body() dto: UpdateJobDto) {
     return this.service.update(user.id, id, dto).then((data) => ({ data }));
   }
 
   @Patch(':id/stage')
-  updateStage(
-    @CurrentUser() user: User,
-    @Param('id') id: string,
-    @Body() dto: UpdateJobStageDto,
-  ) {
+  updateStage(@CurrentUser() user: User, @Param('id') id: string, @Body() dto: UpdateJobStageDto) {
     return this.service.updateStage(user.id, id, dto.stage).then((data) => ({ data }));
   }
 

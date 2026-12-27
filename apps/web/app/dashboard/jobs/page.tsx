@@ -46,19 +46,16 @@ interface Job {
 const KANBAN_STAGES = PIPELINE_STAGES;
 
 function JobCard({ job }: { job: Job }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: job.id,
     data: { job },
   });
 
-  const style = transform
-    ? { transform: `translate(${transform.x}px, ${transform.y}px)` }
-    : undefined;
-
+  // The card itself stays put and <DragOverlay> follows the pointer. If the card moved too, letting
+  // go would click the link inside it and leave the page before the new stage was saved.
   return (
     <div
       ref={setNodeRef}
-      style={style}
       {...listeners}
       {...attributes}
       className={cn(
@@ -66,7 +63,7 @@ function JobCard({ job }: { job: Job }) {
         isDragging && 'opacity-50',
       )}
     >
-      <Link href={`/dashboard/jobs/${job.id}`} onClick={(e) => e.stopPropagation()}>
+      <Link href={`/dashboard/jobs/${job.id}`} draggable={false}>
         <p className="text-sm font-medium">{job.title}</p>
         <p className="text-xs text-muted-foreground">{job.company}</p>
       </Link>
@@ -173,6 +170,7 @@ export default function JobsPage() {
           <Button
             variant={kanbanView === 'board' ? 'default' : 'outline'}
             size="icon"
+            aria-label="Board view"
             onClick={() => setKanbanView('board')}
           >
             <LayoutGrid className="h-4 w-4" />
@@ -180,6 +178,7 @@ export default function JobsPage() {
           <Button
             variant={kanbanView === 'table' ? 'default' : 'outline'}
             size="icon"
+            aria-label="Table view"
             onClick={() => setKanbanView('table')}
           >
             <Table2 className="h-4 w-4" />
@@ -207,7 +206,7 @@ export default function JobsPage() {
           </div>
           <DragOverlay>
             {activeJob ? (
-              <Card className="w-72 shadow-lg">
+              <Card className="w-52 shadow-lg">
                 <CardContent className="p-3">
                   <p className="text-sm font-medium">{activeJob.title}</p>
                   <p className="text-xs text-muted-foreground">{activeJob.company}</p>

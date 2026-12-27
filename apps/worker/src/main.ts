@@ -24,17 +24,32 @@ const connection = process.env.REDIS_URL
       port: parseInt(process.env.REDIS_PORT || '6379', 10),
     };
 
-async function parseResume(jobId: string, userId: string, filePath: string) {
-  await prisma.resumeParseJob.update({
-    where: { id: jobId },
-    data: { status: ParseJobStatus.Processing },
+/** The API stores the extracted text; older queued jobs still point at a file on disk. */
+async function loadResumeText(storedText: string | null, filePath?: string): Promise<string> {
+  if (storedText) return storedText;
+  if (!filePath) throw new Error('Resume content is missing. Please upload the file again.');
+  const pdf = await pdfParse(fs.readFileSync(resolveUploadFilePath(filePath)));
+  return pdf.text;
+}
+
+async function parseResume(jobId: string, userId: string, filePath?: string) {
+  const started = await prisma.resumeParseJob.updateMany({
+    where: { id: jobId, userId },
+    data: { status: ParseJobStatus.Processing, error: null },
   });
+  if (started.count === 0) {
+    console.log(`Resume parse job ${jobId} was deleted before processing — skipping`);
+    return;
+  }
 
   try {
-    const resolvedPath = resolveUploadFilePath(filePath);
-    const buffer = fs.readFileSync(resolvedPath);
-    const pdf = await pdfParse(buffer);
-    const resumeMarkdown = formatResumeTextToMarkdown(pdf.text);
+    const parseJob = await prisma.resumeParseJob.findUniqueOrThrow({
+      where: { id: jobId },
+      select: { extractedText: true },
+    });
+    const resumeMarkdown = formatResumeTextToMarkdown(
+      await loadResumeText(parseJob.extractedText, filePath),
+    );
 
     if (!resumeMarkdown.trim()) {
       throw new Error(
@@ -65,13 +80,16 @@ async function parseResume(jobId: string, userId: string, filePath: string) {
       maxTokens,
     });
 
-    const extractedData = await client.extractJson<Record<string, unknown[]>>([
+    const extractedData = await client.extractJson<Record<string, unknown>>([
       { role: 'system', content: RESUME_PARSER_SYSTEM_PROMPT },
       { role: 'user', content: buildResumeParserUserPrompt(resumeForParsing) },
     ]);
 
     await prisma.$transaction(async (tx) => {
-      await importParsedCareerData(tx, userId, extractedData);
+      const imported = await importParsedCareerData(tx, userId, extractedData);
+      if (imported === 0) {
+        throw new Error('No career data was found in this PDF. Is it a resume?');
+      }
 
       await tx.activityLog.create({
         data: {
@@ -101,7 +119,7 @@ async function parseResume(jobId: string, userId: string, filePath: string) {
         `Local PDF extraction succeeded, but AI structuring failed: ${message} ` +
         'Add credits to your AI provider, choose a cheaper model, or lower AI_MAX_TOKENS_RESUME_PARSER.';
     }
-    await prisma.resumeParseJob.update({
+    await prisma.resumeParseJob.updateMany({
       where: { id: jobId },
       data: { status: ParseJobStatus.Failed, error: message },
     });
@@ -116,7 +134,7 @@ const worker = new Worker(
     const { jobId, userId, filePath } = job.data as {
       jobId: string;
       userId: string;
-      filePath: string;
+      filePath?: string;
     };
     await parseResume(jobId, userId, filePath);
   },
@@ -135,7 +153,11 @@ try {
   );
 }
 
-process.on('SIGTERM', async () => {
-  await worker.close();
-  await prisma.$disconnect();
-});
+// PM2 stops processes with SIGINT, Docker with SIGTERM.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, async () => {
+    await worker.close();
+    await prisma.$disconnect();
+    process.exit(0);
+  });
+}

@@ -7,15 +7,13 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint src/"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "zod": "^3.25.28"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@jobos/config": "workspace:*",
-    "eslint": "^9.27.0",
-    "typescript": "^5.8.3"
+    "typescript": "^5.9.3"
   }
 }

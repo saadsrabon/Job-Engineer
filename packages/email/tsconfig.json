@@ -1,5 +1,5 @@
 {
-  "extends": "@jobos/config/typescript/base.json",
+  "extends": "../config/typescript/nestjs.json",
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": "./src"

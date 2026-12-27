@@ -6,19 +6,42 @@ export interface ApiClientOptions {
 }
 
 const REQUEST_TIMEOUT_MS = 15_000;
+/** AI endpoints wait on a language model (with retries), which routinely takes longer than 15s. */
+const AI_REQUEST_TIMEOUT_MS = 120_000;
+const UPLOAD_TIMEOUT_MS = 60_000;
+
+function timeoutForPath(path: string): number {
+  if (path === '/ai/provider') return REQUEST_TIMEOUT_MS;
+  return path.startsWith('/ai/') || path === '/email/generate'
+    ? AI_REQUEST_TIMEOUT_MS
+    : REQUEST_TIMEOUT_MS;
+}
+
+async function readErrorMessage(response: Response): Promise<string> {
+  const error = (await response.json().catch(() => null)) as {
+    message?: string | string[];
+  } | null;
+  const message = error?.message;
+  if (Array.isArray(message)) return message.join(', ');
+  return message || response.statusText || `API error: ${response.status}`;
+}
 
 export class ApiClient {
   constructor(private options: ApiClientOptions) {}
 
-  private async fetchWithTimeout(url: string, init: RequestInit = {}): Promise<Response> {
+  private async fetchWithTimeout(
+    url: string,
+    init: RequestInit = {},
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  ): Promise<Response> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       return await fetch(url, { ...init, signal: controller.signal });
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        throw new Error('Request timed out after 15 seconds');
+        throw new Error(`Request timed out after ${timeoutMs / 1000} seconds`);
       }
       throw err;
     } finally {
@@ -26,10 +49,7 @@ export class ApiClient {
     }
   }
 
-  private async request<T>(
-    path: string,
-    init: RequestInit = {},
-  ): Promise<T> {
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const token = await this.options.getToken();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -40,17 +60,16 @@ export class ApiClient {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    const response = await this.fetchWithTimeout(`${this.options.baseUrl}/api/v1${path}`, {
-      ...init,
-      headers,
-    });
+    const response = await this.fetchWithTimeout(
+      `${this.options.baseUrl}/api/v1${path}`,
+      {
+        ...init,
+        headers,
+      },
+      timeoutForPath(path),
+    );
 
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: response.statusText }));
-      const message = error.message;
-      const text = Array.isArray(message) ? message.join(', ') : message || `API error: ${response.status}`;
-      throw new Error(text);
-    }
+    if (!response.ok) throw new Error(await readErrorMessage(response));
 
     const json = (await response.json()) as ApiResponse<T>;
     return json.data;
@@ -95,15 +114,17 @@ export class ApiClient {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    const response = await this.fetchWithTimeout(`${this.options.baseUrl}/api/v1${path}`, {
-      method: 'POST',
-      headers,
-      body: formData,
-    });
+    const response = await this.fetchWithTimeout(
+      `${this.options.baseUrl}/api/v1${path}`,
+      {
+        method: 'POST',
+        headers,
+        body: formData,
+      },
+      UPLOAD_TIMEOUT_MS,
+    );
 
-    if (!response.ok) {
-      throw new Error(`Upload failed: ${response.statusText}`);
-    }
+    if (!response.ok) throw new Error(await readErrorMessage(response));
 
     const json = (await response.json()) as ApiResponse<T>;
     return json.data;
@@ -114,8 +135,10 @@ export class ApiClient {
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const response = await this.fetchWithTimeout(`${this.options.baseUrl}/api/v1${path}`, { headers });
-    if (!response.ok) throw new Error(`Download failed: ${response.statusText}`);
+    const response = await this.fetchWithTimeout(`${this.options.baseUrl}/api/v1${path}`, {
+      headers,
+    });
+    if (!response.ok) throw new Error(await readErrorMessage(response));
 
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);

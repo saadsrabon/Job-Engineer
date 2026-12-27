@@ -18,12 +18,6 @@ export default function OnboardingPage() {
     queryFn: () => api.get<UserProfile>('/users/me'),
   });
 
-  useEffect(() => {
-    if (user?.onboardingComplete) {
-      router.replace('/dashboard');
-    }
-  }, [user, router]);
-
   const complete = useMutation({
     mutationFn: () => api.patch<UserProfile>('/users/me/onboarding'),
     onSuccess: (updatedUser) => {
@@ -35,6 +29,12 @@ export default function OnboardingPage() {
       setErrorMessage(error instanceof Error ? error.message : 'Could not complete onboarding.');
     },
   });
+
+  // Only for people who were already set up: finishing here goes to the resume upload instead.
+  const alreadyOnboarded = user?.onboardingComplete && complete.isIdle;
+  useEffect(() => {
+    if (alreadyOnboarded) router.replace('/dashboard');
+  }, [alreadyOnboarded, router]);
 
   if (isLoading) {
     return (

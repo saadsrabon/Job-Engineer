@@ -96,10 +96,12 @@ const TAB_CONFIG: Record<
 function EntityForm({
   entity,
   initialValues,
+  saving,
   onSubmit,
 }: {
   entity: EntityKey;
   initialValues?: CareerItem;
+  saving: boolean;
   onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const value = (key: string) => {
@@ -115,13 +117,21 @@ function EntityForm({
     const data: Record<string, unknown> = {};
 
     for (const [key, raw] of form.entries()) {
+      if (key === 'current') continue;
       if (key === 'bullets' || key === 'technologies') {
-        data[key] = String(raw).split('\n').filter(Boolean);
-      } else if (key === 'current') {
-        data[key] = true;
-      } else if (raw) {
-        data[key] = raw;
+        data[key] = String(raw).split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean);
+      } else if (String(raw).trim()) {
+        data[key] = String(raw).trim();
+      } else if (initialValues) {
+        // Editing: an emptied field has to be cleared, not left as it was.
+        data[key] = null;
       }
+    }
+    if (entity === 'experiences') {
+      data.current = form.has('current');
+      if (data.current) data.endDate = null;
     }
 
     onSubmit(data);
@@ -133,6 +143,7 @@ function EntityForm({
         <>
           <Field label="Title" name="title" required defaultValue={value('title')} />
           <Field label="Company" name="company" required defaultValue={value('company')} />
+          <Field label="Location" name="location" defaultValue={value('location')} />
           <div className="grid grid-cols-2 gap-4">
             <Field
               label="Start Date"
@@ -148,6 +159,10 @@ function EntityForm({
               defaultValue={value('endDate')}
             />
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="current" defaultChecked={value('current') === 'true'} />
+            I currently work here
+          </label>
           <Field
             label="Bullets (one per line)"
             name="bullets"
@@ -191,6 +206,10 @@ function EntityForm({
             defaultValue={value('institution')}
           />
           <Field label="Field" name="field" defaultValue={value('field')} />
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Start Date" name="startDate" defaultValue={value('startDate')} />
+            <Field label="End Date" name="endDate" defaultValue={value('endDate')} />
+          </div>
           <Field label="GPA" name="gpa" defaultValue={value('gpa')} />
         </>
       )}
@@ -239,7 +258,9 @@ function EntityForm({
         </>
       )}
       <DialogFooter>
-        <Button type="submit">Save</Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? 'Saving...' : 'Save'}
+        </Button>
       </DialogFooter>
     </form>
   );
@@ -492,6 +513,7 @@ export default function CareerPage() {
             key={editingItem?.id ?? 'new'}
             entity={activeTab}
             initialValues={editingItem?.values}
+            saving={createEntity.isPending || updateEntity.isPending}
             onSubmit={(body) => {
               if (editingItem) {
                 updateEntity.mutate({

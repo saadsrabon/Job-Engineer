@@ -41,24 +41,6 @@ function stripFrontmatter(content) {
   return content.replace(/^---[\s\S]*?---\n?/, '');
 }
 
-function splitBlocks(text) {
-  return text
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-}
-
-function isSkippableBlock(block) {
-  if (block.startsWith('## ')) return true;
-  if (block.startsWith('|') || block.startsWith('|-')) return true;
-  if (block.startsWith('>')) return true;
-  if (/^Topics Covered are:/i.test(block)) return true;
-  if (/^The problems presented in this round/i.test(block)) return true;
-  if (/^This round is a mixture/i.test(block)) return true;
-  if (/^On average, the number/i.test(block)) return true;
-  return false;
-}
-
 function stripHtml(raw) {
   return raw.replace(/<[^>]+>/g, '').trim();
 }
@@ -306,7 +288,7 @@ function parseCompanyMarkdown(slug, content, sourceFile) {
   const titleMatch = content.match(/^#\s+(.+)$/m);
   const name = titleMatch?.[1]?.trim() || titleCaseFromSlug(slug);
 
-  const topicsMatch = content.match(/^## Topics:?[\s\S]*?(?=^## |\Z)/m);
+  const topicsMatch = content.match(/^## Topics:?[\s\S]*?(?=^## |$(?![\s\S]))/m);
   const topics = topicsMatch
     ? topicsMatch[0]
         .split('\n')
@@ -314,7 +296,7 @@ function parseCompanyMarkdown(slug, content, sourceFile) {
         .map((l) => l.replace(/^-\s*/, '').trim())
     : [];
 
-  const stagesMatch = content.match(/^## Interview Stages:?[\s\S]*?(?=^## |\Z)/m);
+  const stagesMatch = content.match(/^## Interview Stages:?[\s\S]*?(?=^## |$(?![\s\S]))/m);
   const stages = stagesMatch ? stagesMatch[0].trim() : null;
 
   const questions = parseQuestionsFromContent(content);

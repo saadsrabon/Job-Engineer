@@ -1,104 +1,158 @@
 import type { AutofillProfile } from '../lib/types';
 
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
 interface FieldRule {
   keywords: string[];
+  /** Words that mean the field asks for something else, e.g. "company name" for a person's name. */
+  exclude?: string[];
   value?: string;
-  preferTextarea?: boolean;
+  textareaOnly?: boolean;
 }
 
-function fieldKey(element: HTMLElement) {
-  const id = element.id || '';
-  const name = 'name' in element ? String((element as HTMLInputElement).name || '') : '';
-  const placeholder =
-    'placeholder' in element ? String((element as HTMLInputElement).placeholder || '') : '';
-  const aria = element.getAttribute('aria-label') || '';
-  const autocomplete =
-    'autocomplete' in element ? String((element as HTMLInputElement).autocomplete || '') : '';
-  const label = element.closest('label')?.textContent || '';
-  const labelledBy = element.getAttribute('aria-labelledby');
-  const labelNode = labelledBy ? document.getElementById(labelledBy)?.textContent : '';
-  return `${id} ${name} ${placeholder} ${aria} ${autocomplete} ${label} ${labelNode}`
+/** Setting `value` on other types either throws (file) or makes no sense (password, date). */
+const FILLABLE_TYPES = new Set(['text', 'email', 'tel', 'url', 'search']);
+
+/** "firstName", "first_name" and "First-Name*" all become " first name ". */
+function normalize(value: string) {
+  const words = value
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
-    .replace(/\s+/g, ' ');
+    .replace(/[^\p{L}\p{M}]+/gu, ' ')
+    .trim();
+  return ` ${words} `;
 }
 
-function matchesKeywords(key: string, keywords: string[]) {
-  return keywords.some((keyword) => key.includes(keyword));
+function fieldKey(field: TextField) {
+  const labelledBy = (field.getAttribute('aria-labelledby') ?? '')
+    .split(/\s+/)
+    .map((id) => (id ? document.getElementById(id)?.textContent : ''));
+  return normalize(
+    [
+      field.id,
+      field.name,
+      field.placeholder,
+      field.getAttribute('aria-label'),
+      field.getAttribute('autocomplete'),
+      ...Array.from(field.labels ?? [], (label) => label.textContent),
+      ...labelledBy,
+    ].join(' '),
+  );
 }
 
-function setFieldValue(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  if (!value || element.disabled || element.readOnly) return false;
-  if (element.value.trim() === value.trim()) return false;
+const hasWord = (key: string, words: string[] = []) =>
+  words.some((word) => key.includes(` ${word} `));
 
-  element.focus();
-  element.value = value;
-  element.dispatchEvent(new Event('input', { bubbles: true }));
-  element.dispatchEvent(new Event('change', { bubbles: true }));
-  return true;
+/** Only visible, empty fields: hidden ones could collect details the user never sees being sent. */
+function isFillable(field: TextField) {
+  if (field.tagName === 'INPUT' && !FILLABLE_TYPES.has(field.type)) return false;
+  if (field.disabled || field.readOnly || field.value.trim()) return false;
+  return field.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) ?? true;
+}
+
+function setFieldValue(field: TextField, value: string) {
+  const prototype =
+    field.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  field.focus();
+  // React replaces `value` on the element and ignores changes made through it.
+  Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(field, value);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  field.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 function buildRules(profile: AutofillProfile): FieldRule[] {
   return [
-    { keywords: ['email', 'e-mail'], value: profile.email },
-    { keywords: ['first name', 'firstname', 'fname', 'given name', 'given-name'], value: profile.firstName },
-    { keywords: ['last name', 'lastname', 'lname', 'family name', 'family-name', 'surname'], value: profile.lastName },
-    { keywords: ['full name', 'fullname', 'name'], value: profile.fullName },
+    { keywords: ['email', 'e mail'], value: profile.email },
+    { keywords: ['first name', 'firstname', 'fname', 'given name'], value: profile.firstName },
+    {
+      keywords: ['last name', 'lastname', 'lname', 'family name', 'surname'],
+      value: profile.lastName,
+    },
+    {
+      keywords: ['full name', 'fullname', 'name'],
+      exclude: [
+        ...['first', 'last', 'middle', 'given', 'family', 'maiden', 'nick', 'preferred', 'user'],
+        ...['company', 'employer', 'organization', 'school', 'university', 'college', 'project'],
+        ...['reference', 'referrer', 'manager', 'recruiter', 'contact', 'file', 'job'],
+      ],
+      value: profile.fullName,
+    },
     { keywords: ['phone', 'mobile', 'telephone', 'tel'], value: profile.phone },
-    { keywords: ['linkedin'], value: profile.linkedIn },
-    { keywords: ['github'], value: profile.github },
-    { keywords: ['portfolio', 'personal site', 'website', 'homepage'], value: profile.website },
-    { keywords: ['location', 'city', 'address'], value: profile.location },
+    { keywords: ['linkedin', 'linked in'], value: profile.linkedIn },
+    { keywords: ['github', 'git hub'], value: profile.github },
+    {
+      keywords: ['portfolio', 'personal site', 'website', 'homepage'],
+      exclude: ['company'],
+      value: profile.website,
+    },
+    {
+      keywords: ['location', 'city', 'address'],
+      exclude: ['email', 'mail', 'job', 'company', 'preferred', 'desired'],
+      value: profile.location,
+    },
     { keywords: ['current title', 'job title', 'position title'], value: profile.currentTitle },
     { keywords: ['current company', 'employer', 'company name'], value: profile.currentCompany },
     { keywords: ['skills', 'skill'], value: profile.skills },
     { keywords: ['education', 'school', 'university', 'degree'], value: profile.education },
     {
-      keywords: ['cover letter', 'coverletter', 'why do you', 'about you', 'summary', 'introduction'],
+      keywords: [
+        'cover letter',
+        'coverletter',
+        'why do you',
+        'about you',
+        'summary',
+        'introduction',
+      ],
       value: profile.summary,
-      preferTextarea: true,
+      textareaOnly: true,
     },
     {
       keywords: ['experience', 'employment', 'work history', 'background'],
       value: profile.workHistory,
-      preferTextarea: true,
+      textareaOnly: true,
     },
   ];
 }
 
 export function autofillForm(profile: AutofillProfile) {
-  const rules = buildRules(profile).filter((rule) => rule.value?.trim());
-  const fields = Array.from(
-    document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-      'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]), textarea',
-    ),
-  );
+  const fields = Array.from(document.querySelectorAll<TextField>('input, textarea'))
+    .filter(isFillable)
+    .map((field) => ({ field, key: fieldKey(field) }));
 
   let filled = 0;
-  const used = new Set<HTMLElement>();
+  for (const rule of buildRules(profile)) {
+    const value = rule.value?.trim();
+    if (!value) continue;
 
-  for (const rule of rules) {
-    const candidates = fields
-      .filter((field) => !used.has(field))
-      .filter((field) => (rule.preferTextarea ? field.tagName === 'TEXTAREA' || field.tagName === 'INPUT' : true))
-      .filter((field) => matchesKeywords(fieldKey(field), rule.keywords));
+    const index = fields.findIndex(
+      ({ field, key }) =>
+        (!rule.textareaOnly || field.tagName === 'TEXTAREA') &&
+        hasWord(key, rule.keywords) &&
+        !hasWord(key, rule.exclude),
+    );
+    if (index === -1) continue;
 
-    const target = candidates[0];
-    if (target && rule.value && setFieldValue(target, rule.value)) {
-      used.add(target);
-      filled += 1;
-    }
+    const [target] = fields.splice(index, 1);
+    setFieldValue(target!.field, value);
+    filled += 1;
   }
 
   return filled;
 }
 
 export function isLikelyApplicationPage() {
-  const haystack = document.body.innerText.toLowerCase();
-  const keywords = ['apply now', 'submit application', 'upload resume', 'cover letter', 'work authorization'];
+  const haystack = (document.body.innerText ?? '').toLowerCase();
+  const keywords = [
+    'apply now',
+    'submit application',
+    'upload resume',
+    'cover letter',
+    'work authorization',
+  ];
   return keywords.some((keyword) => haystack.includes(keyword));
 }
 
-function injectAutofillButton(onClick: () => void) {
+function injectAutofillButton(onClick: (event: MouseEvent) => void) {
   if (document.getElementById('jobos-autofill-btn')) return;
 
   const button = document.createElement('button');
@@ -119,18 +173,24 @@ function injectAutofillButton(onClick: () => void) {
     'cursor:pointer',
     'box-shadow:0 10px 30px rgba(0,0,0,.25)',
   ].join(';');
-  button.addEventListener('click', onClick);
+  button.addEventListener('click', (event) => onClick(event));
   document.body.appendChild(button);
 }
 
-export function setupAutofillUi(runAutofill: () => Promise<{ filled: number }>) {
+export function setupAutofillUi(runAutofill: () => Promise<{ filled: number; error?: string }>) {
   if (!isLikelyApplicationPage()) return;
 
-  injectAutofillButton(async () => {
-    const { filled } = await runAutofill();
+  injectAutofillButton(async (event) => {
+    // The button lives in the page, so the page can click it from a script or cover it with
+    // something else. Only a real click counts, and the user confirms who gets the details.
+    if (!event.isTrusted) return;
+    if (!window.confirm(`Fill this form on ${location.hostname} with your JobOS details?`)) return;
+
+    const { filled, error } = await runAutofill();
     const button = document.getElementById('jobos-autofill-btn');
     if (button) {
-      button.textContent = filled > 0 ? `Filled ${filled} fields` : 'No matching fields found';
+      button.textContent =
+        error ?? (filled > 0 ? `Filled ${filled} fields` : 'No matching fields found');
     }
   });
 }

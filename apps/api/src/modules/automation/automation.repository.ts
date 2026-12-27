@@ -25,7 +25,11 @@ export class AutomationRepository {
     });
   }
 
-  updateReminder(userId: string, id: string, data: { completed?: boolean; title?: string; dueAt?: Date }) {
+  updateReminder(
+    userId: string,
+    id: string,
+    data: { completed?: boolean; title?: string; dueAt?: Date },
+  ) {
     return this.prisma.jobReminder.updateMany({
       where: { id, job: { userId } },
       data,

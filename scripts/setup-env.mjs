@@ -28,11 +28,15 @@ const clerkKeys = [
   'NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL',
 ];
 
+const webUrl = (get('NEXT_PUBLIC_WEB_URL') || 'http://localhost:3000').replace(/\/$/, '');
+const landingUrl = get('NEXT_PUBLIC_LANDING_URL') || 'http://localhost:3002';
+
 const webEnv = [
   '# Auto-generated from root .env — run: pnpm env:setup',
   ...clerkKeys.map((k) => `${k}=${get(k)}`),
   '',
   `NEXT_PUBLIC_API_URL=${get('NEXT_PUBLIC_API_URL') || 'http://localhost:3001'}`,
+  `NEXT_PUBLIC_LANDING_URL=${landingUrl}`,
   '',
 ].join('\n');
 
@@ -40,19 +44,21 @@ const landingEnv = [
   '# Auto-generated from root .env — run: pnpm env:setup',
   ...clerkKeys.map((k) => {
     if (k === 'NEXT_PUBLIC_CLERK_SIGN_IN_URL') {
-      return `${k}=http://localhost:3000/sign-in`;
+      return `${k}=${webUrl}/sign-in`;
     }
     if (k === 'NEXT_PUBLIC_CLERK_SIGN_UP_URL') {
-      return `${k}=http://localhost:3000/sign-up`;
+      return `${k}=${webUrl}/sign-up`;
     }
     if (k === 'NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL') {
-      return `${k}=http://localhost:3000/dashboard`;
+      return `${k}=${webUrl}/dashboard`;
     }
     if (k === 'NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL') {
-      return `${k}=http://localhost:3000/onboarding`;
+      return `${k}=${webUrl}/onboarding`;
     }
     return `${k}=${get(k)}`;
   }),
+  '',
+  `NEXT_PUBLIC_WEB_URL=${webUrl}`,
   '',
 ].join('\n');
 
@@ -70,7 +76,7 @@ writeFileSync(resolve(root, 'packages/database/.env'), databaseEnv);
 const extensionEnv = [
   '# Auto-generated from root .env — run: pnpm env:setup',
   `VITE_CLERK_PUBLISHABLE_KEY=${get('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY')}`,
-  `VITE_CLERK_SYNC_HOST=${get('NEXT_PUBLIC_WEB_URL') || 'http://localhost:3000'}`,
+  `VITE_CLERK_SYNC_HOST=${webUrl}`,
   `VITE_API_URL=${get('NEXT_PUBLIC_API_URL') || 'http://localhost:3001'}`,
   '',
 ].join('\n');

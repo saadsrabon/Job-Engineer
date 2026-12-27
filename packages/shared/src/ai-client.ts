@@ -35,15 +35,15 @@ function resolveAiMaxConcurrency(): number {
 
 const aiRequestLimiter = new AiRequestLimiter(resolveAiMaxConcurrency());
 
+/** Upper bound for one provider call, so a stalled gateway cannot hang a request forever. */
+const AI_REQUEST_TIMEOUT_MS = 90_000;
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isRateLimitError(status: number, detail: string): boolean {
-  return (
-    status === 429 ||
-    /concurrency|rate.?limit|rate_limited/i.test(detail)
-  );
+  return status === 429 || /concurrency|rate.?limit|rate_limited/i.test(detail);
 }
 
 export interface AiChatMessage {
@@ -80,6 +80,7 @@ export class AiChatClient {
 
   async chat(messages: AiChatMessage[], options: AiChatOptions = {}): Promise<string> {
     const result = await this.chatCompletion(messages, options);
+    if (!result.text) throw new Error('AI returned an empty response');
     return result.text;
   }
 
@@ -92,12 +93,10 @@ export class AiChatClient {
     const apiKey = this.options.apiKey ?? runtime.apiKey;
     const baseUrl = (this.options.baseUrl ?? runtime.baseUrl).replace(/\/$/, '');
 
-    const model =
-      resolveAgentModel(this.options.agent, this.options.model) ?? runtime.defaultModel;
+    const model = resolveAgentModel(this.options.agent, this.options.model) ?? runtime.defaultModel;
 
     const maxTokens =
-      options.maxTokens ??
-      resolveAgentMaxTokens(this.options.agent, this.options.maxTokens);
+      options.maxTokens ?? resolveAgentMaxTokens(this.options.agent, this.options.maxTokens);
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${apiKey}`,
@@ -123,13 +122,19 @@ export class AiChatClient {
     const response = await fetchChatCompletion(baseUrl, headers, body, provider, maxTokens);
 
     const data = (await response.json()) as {
-      choices: Array<{ message: AiCompletionMessage; finish_reason?: string | null }>;
+      choices?: Array<{ message?: AiCompletionMessage; finish_reason?: string | null }>;
+      error?: { message?: string };
     };
 
-    const choice = data.choices[0];
+    // Some gateways report failures as HTTP 200 with an error body.
+    const choice = data.choices?.[0];
+    if (!choice) {
+      throw new Error(data.error?.message ?? 'AI provider returned no choices');
+    }
+
     return {
-      text: readAssistantText(choice?.message, options.allowReasoningFallback ?? false),
-      finishReason: choice?.finish_reason ?? null,
+      text: readAssistantText(choice.message, options.allowReasoningFallback ?? false),
+      finishReason: choice.finish_reason ?? null,
     };
   }
 
@@ -158,7 +163,8 @@ export class AiChatClient {
             allowReasoningFallback: true,
             maxTokens,
           });
-          return parseJsonFromAssistantText<T>(text, finishReason);
+          // Prefer retrying with more tokens; only salvage partial output on the last round.
+          return parseJsonFromAssistantText<T>(text, finishReason, round === 2);
         } catch (error) {
           if (jsonMode && isUnsupportedJsonModeError(error)) {
             continue;
@@ -196,10 +202,7 @@ export function createAiClient(options: AiChatClientOptions = {}) {
 }
 
 /** Reasoning models may leave `content` empty; only use reasoning fields for structured JSON. */
-function readAssistantText(
-  message?: AiCompletionMessage,
-  allowReasoningFallback = false,
-): string {
+function readAssistantText(message?: AiCompletionMessage, allowReasoningFallback = false): string {
   const content = message?.content?.trim();
   if (content) return content;
 
@@ -216,6 +219,7 @@ function readAssistantText(
 export function parseJsonFromAssistantText<T>(
   text: string,
   finishReason?: string | null,
+  allowRepair = true,
 ): T {
   if (!text.trim()) {
     throw new Error('AI returned an empty response');
@@ -227,7 +231,7 @@ export function parseJsonFromAssistantText<T>(
     try {
       return JSON.parse(candidate) as T;
     } catch {
-      const repaired = repairTruncatedJson(candidate);
+      const repaired = allowRepair ? repairTruncatedJson(candidate) : null;
       if (repaired) {
         try {
           return JSON.parse(repaired) as T;
@@ -262,6 +266,9 @@ function collectJsonCandidates(text: string): string[] {
     add(block[1]);
   }
 
+  // Unterminated output: keep everything from the first brace.
+  if (text.includes('{')) add(text.slice(text.indexOf('{')));
+
   const objectMatch = text.match(/\{[\s\S]*\}/);
   add(objectMatch?.[0]);
 
@@ -270,24 +277,51 @@ function collectJsonCandidates(text: string): string[] {
   return candidates;
 }
 
+/**
+ * Close a JSON object that was cut off mid-stream. Walks the text tracking strings and
+ * nesting, rewinds to the last completed value, and closes brackets in the right order.
+ */
 function repairTruncatedJson(text: string): string | null {
   const start = text.indexOf('{');
   if (start < 0) return null;
 
-  let slice = text.slice(start).trim();
-  slice = slice.replace(/,\s*"[^"]*":\s*"[^"]*$/s, '');
-  slice = slice.replace(/,\s*"[^"]*":\s*[^,\}\]]*$/s, '');
-  slice = slice.replace(/,\s*$/s, '');
+  const source = text.slice(start);
+  const stack: string[] = [];
+  let inString = false;
+  let escaped = false;
+  let safe: { end: number; closers: string } | null = null;
 
-  const openBraces = (slice.match(/\{/g) ?? []).length;
-  const closeBraces = (slice.match(/\}/g) ?? []).length;
-  const openBrackets = (slice.match(/\[/g) ?? []).length;
-  const closeBrackets = (slice.match(/\]/g) ?? []).length;
+  const markSafe = (end: number) => {
+    safe = { end, closers: [...stack].reverse().join('') };
+  };
 
-  slice += ']'.repeat(Math.max(0, openBrackets - closeBrackets));
-  slice += '}'.repeat(Math.max(0, openBraces - closeBraces));
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i]!;
 
-  return slice;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+
+    if (char === '"') {
+      inString = true;
+    } else if (char === '{' || char === '[') {
+      stack.push(char === '{' ? '}' : ']');
+      markSafe(i + 1);
+    } else if (char === '}' || char === ']') {
+      if (stack.pop() !== char) return null;
+      markSafe(i + 1);
+      if (stack.length === 0) break;
+    } else if (char === ',') {
+      // Everything before a comma is a complete value.
+      markSafe(i);
+    }
+  }
+
+  const result = safe as { end: number; closers: string } | null;
+  return result ? source.slice(0, result.end) + result.closers : null;
 }
 
 function isUnsupportedJsonModeError(error: unknown): boolean {
@@ -311,13 +345,21 @@ async function fetchChatCompletion(
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt <= backoffMs.length; attempt++) {
-    const response = await aiRequestLimiter.run(() =>
-      fetch(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-      }),
-    );
+    const response = await aiRequestLimiter
+      .run(() =>
+        fetch(`${baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+        }),
+      )
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === 'TimeoutError') {
+          throw new Error('AI provider did not respond in time. Please try again.');
+        }
+        throw error;
+      });
 
     if (response.ok) {
       return response;

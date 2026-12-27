@@ -9,15 +9,14 @@ export class AnalyticsRepository {
   getJobs(userId: string) {
     return this.prisma.job.findMany({
       where: { userId },
-      select: { stage: true, createdAt: true, updatedAt: true },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
-
-  getStageHistory(userId: string) {
-    return this.prisma.jobStageHistory.findMany({
-      where: { job: { userId } },
-      select: { toStage: true, createdAt: true },
+      select: {
+        stage: true,
+        createdAt: true,
+        stageHistory: {
+          select: { toStage: true, createdAt: true },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
       orderBy: { createdAt: 'asc' },
     });
   }
@@ -42,3 +41,10 @@ export const INTERVIEW_STAGES: PipelineStage[] = [
 ];
 
 export const OFFER_STAGES: PipelineStage[] = [PipelineStage.Offer, PipelineStage.Accepted];
+
+/** Any answer from the employer, including a rejection. */
+export const RESPONSE_STAGES: PipelineStage[] = [
+  PipelineStage.Assessment,
+  ...INTERVIEW_STAGES,
+  PipelineStage.Rejected,
+];

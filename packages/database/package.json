@@ -12,18 +12,20 @@
     "db:push": "tsx prisma/with-env.ts db push",
     "db:migrate": "tsx prisma/with-env.ts migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "tsx prisma/with-env.ts studio"
+    "db:studio": "tsx prisma/with-env.ts studio",
+    "test": "vitest run src"
   },
   "dependencies": {
-    "@prisma/client": "^6.8.2"
+    "@prisma/client": "^6.19.3"
   },
   "devDependencies": {
     "@jobos/config": "workspace:*",
     "@jobos/types": "workspace:*",
-    "@types/node": "^22.15.21",
-    "dotenv": "^16.5.0",
-    "prisma": "^6.8.2",
-    "tsx": "^4.19.4",
-    "typescript": "^5.8.3"
+    "@types/node": "^22.20.8",
+    "dotenv": "^16.6.1",
+    "prisma": "^6.19.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   }
 }

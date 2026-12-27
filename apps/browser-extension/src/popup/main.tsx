@@ -8,14 +8,15 @@ import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { fetchAutofillProfile, fetchAiProvider, runJobAssistant, saveJob } from '../lib/api';
 import { assertConfig, CONFIG } from '../lib/config';
-import type { AiProviderInfo, CapturedJob, JobAssistantResult } from '../lib/types';
+import type { AiProviderInfo, CapturedJob, JobAssistantResult, SavedJob } from '../lib/types';
 import { AssistantResults } from './assistant-results';
 import './popup.css';
 
 function PopupContent() {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
   const [apiUrl, setApiUrl] = useState(CONFIG.apiUrl);
   const [job, setJob] = useState<CapturedJob | null>(null);
+  const [savedJob, setSavedJob] = useState<SavedJob | null>(null);
   const [assistant, setAssistant] = useState<JobAssistantResult | null>(null);
   const [providerInfo, setProviderInfo] = useState<AiProviderInfo | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -47,7 +48,17 @@ function PopupContent() {
       .catch(() => undefined);
   }, [isSignedIn, refreshProfile, getToken, apiUrl]);
 
+  // The cached profile holds personal details, so it must not outlive the session.
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) chrome.storage.local.remove('autofillProfile');
+  }, [isLoaded, isSignedIn]);
+
   const saveSettings = () => {
+    // Every request carries the session token, so only send it over an encrypted or local link.
+    if (!/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:|\/|$))/i.test(apiUrl)) {
+      setStatus('The API URL must start with https:// (or http://localhost).');
+      return;
+    }
     chrome.storage.sync.set({ apiUrl });
     setStatus('Settings saved');
   };
@@ -76,10 +87,21 @@ function PopupContent() {
           return;
         }
         setJob(response?.job ?? null);
+        setSavedJob(null);
         if (!response?.job) setStatus('Could not detect job details on this page.');
         else setStatus(`Captured from ${response.job.source || 'page'}`);
       });
     });
+  };
+
+  /** Saves the captured job once, so using both buttons does not create it twice. */
+  const ensureSaved = async (captured: CapturedJob) => {
+    if (savedJob) return savedJob;
+    const token = await getToken();
+    if (!token) throw new Error('Sign in to JobOS first.');
+    const saved = await saveJob(captured, token, apiUrl);
+    setSavedJob(saved);
+    return saved;
   };
 
   const saveOnly = async () => {
@@ -87,9 +109,7 @@ function PopupContent() {
     setLoading(true);
     setStatus(null);
     try {
-      const token = await getToken();
-      if (!token) throw new Error('Sign in to JobOS first.');
-      await saveJob(job, token, apiUrl);
+      await ensureSaved(job);
       setStatus('Saved to JobOS pipeline');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Failed to save job');
@@ -104,9 +124,7 @@ function PopupContent() {
     setStatus('Saving job and generating AI assist…');
     setAssistant(null);
     try {
-      const token = await getToken();
-      if (!token) throw new Error('Sign in to JobOS first.');
-      const result = await runJobAssistant(job, token, apiUrl);
+      const result = await runJobAssistant(await ensureSaved(job), getToken, apiUrl);
       setAssistant(result);
       setStatus(
         result.errors?.length
@@ -229,9 +247,9 @@ function PopupContent() {
               type="button"
               className="popup__button"
               onClick={saveOnly}
-              disabled={loading || !job}
+              disabled={loading || !job || Boolean(savedJob)}
             >
-              Save only
+              {savedJob ? 'Saved' : 'Save only'}
             </button>
           </div>
 

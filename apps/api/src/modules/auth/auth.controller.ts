@@ -1,8 +1,17 @@
-import { Controller, Post, Req, Headers, RawBodyRequest, BadRequestException, Inject } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Req,
+  Headers,
+  RawBodyRequest,
+  BadRequestException,
+  Inject,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { Webhook } from 'svix';
 import { UsersRepository } from '../users/users.repository';
+import { identityFromWebhook } from '../users/clerk-user';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -47,15 +56,7 @@ export class AuthController {
         return { data: { received: true } };
       }
 
-      const emailAddresses = data.email_addresses as Array<{ email_address: string }>;
-      const primaryEmail = emailAddresses?.[0]?.email_address;
-
-      await this.usersRepository.upsertFromClerk({
-        clerkId: data.id as string,
-        email: primaryEmail || `${data.id}@clerk.user`,
-        name: [data.first_name, data.last_name].filter(Boolean).join(' ') || null,
-        avatar: (data.image_url as string) || null,
-      });
+      await this.usersRepository.upsertFromClerk(identityFromWebhook(data));
     }
 
     return { data: { received: true } };

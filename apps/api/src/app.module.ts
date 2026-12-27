@@ -24,13 +24,17 @@ import { QUEUE_NAMES } from '@jobos/shared';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: [
-        join(__dirname, '../../../.env'),
-        join(__dirname, '../../../.env.local'),
-      ],
+      envFilePath: [join(__dirname, '../../../.env'), join(__dirname, '../../../.env.local')],
     }),
     LoggerModule.forRoot({
       pinoHttp: {
+        level: process.env.LOG_LEVEL || 'info',
+        // Session tokens must never reach the logs.
+        redact: [
+          'req.headers.authorization',
+          'req.headers.cookie',
+          'req.headers["svix-signature"]',
+        ],
         transport:
           process.env.NODE_ENV !== 'production'
             ? { target: 'pino-pretty', options: { colorize: true } }

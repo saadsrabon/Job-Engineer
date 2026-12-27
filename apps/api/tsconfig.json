@@ -7,11 +7,23 @@
     "declaration": false,
     "declarationMap": false,
     "paths": {
-      "@/*": ["src/*"],
-      "@jobos/shared": ["../../packages/shared/dist/index"],
-      "@jobos/shared/paths": ["../../packages/shared/dist/paths"]
+      "@/*": [
+        "src/*"
+      ],
+      "@jobos/shared": [
+        "../../packages/shared/dist/index"
+      ],
+      "@jobos/shared/paths": [
+        "../../packages/shared/dist/paths"
+      ]
     }
   },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"]
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.spec.ts"
+  ]
 }

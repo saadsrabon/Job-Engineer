@@ -3,7 +3,10 @@ import type { CareerLibrary } from '@jobos/types';
 
 type PdfDoc = InstanceType<typeof PDFDocument>;
 
-export function generateResumePdf(profile: CareerLibrary, candidateName?: string | null): Promise<Buffer> {
+export function generateResumePdf(
+  profile: CareerLibrary,
+  candidateName?: string | null,
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50, size: 'A4' });
     const chunks: Buffer[] = [];
@@ -22,10 +25,9 @@ export function generateResumePdf(profile: CareerLibrary, candidateName?: string
         .fontSize(10)
         .font('Helvetica')
         .fillColor('#444444')
-        .text(
-          profile.socialLinks.map((l) => `${l.platform}: ${l.url}`).join('  |  '),
-          { align: 'center' },
-        );
+        .text(profile.socialLinks.map((l) => `${l.platform}: ${l.url}`).join('  |  '), {
+          align: 'center',
+        });
       doc.fillColor('#000000');
       doc.moveDown();
     }
@@ -33,10 +35,14 @@ export function generateResumePdf(profile: CareerLibrary, candidateName?: string
     section(doc, 'Experience', profile.experiences, (e) => {
       doc.font('Helvetica-Bold').text(`${e.title} — ${e.company}`);
       doc.font('Helvetica').fontSize(10).fillColor('#666666');
-      doc.text(`${e.startDate} – ${e.current ? 'Present' : e.endDate || ''}`);
+      const dates = dateRange(e.startDate, e.current ? 'Present' : e.endDate);
+      const details = [dates, e.location].filter(Boolean).join('  |  ');
+      if (details) doc.text(details);
       doc.fillColor('#000000').fontSize(11);
       if (e.bullets?.length) {
         e.bullets.forEach((b) => doc.text(`• ${b}`, { indent: 10 }));
+      } else if (e.description) {
+        doc.text(e.description);
       }
       doc.moveDown(0.5);
     });
@@ -52,12 +58,14 @@ export function generateResumePdf(profile: CareerLibrary, candidateName?: string
         doc.fontSize(10).fillColor('#666666').text(p.technologies.join(', '));
         doc.fillColor('#000000').fontSize(11);
       }
+      p.bullets?.forEach((b) => doc.font('Helvetica').text(`• ${b}`, { indent: 10 }));
       doc.moveDown(0.5);
     });
 
     section(doc, 'Education', profile.education, (e) => {
       doc.font('Helvetica-Bold').text(`${e.degree}${e.field ? ` in ${e.field}` : ''}`);
-      doc.font('Helvetica').text(e.institution);
+      const dates = dateRange(e.startDate, e.endDate);
+      doc.font('Helvetica').text([e.institution, dates].filter(Boolean).join('  |  '));
       doc.moveDown(0.5);
     });
 
@@ -65,16 +73,23 @@ export function generateResumePdf(profile: CareerLibrary, candidateName?: string
       doc.font('Helvetica').text(`• ${c.name} — ${c.issuer}`);
     });
 
+    section(doc, 'Awards', profile.awards, (a) => {
+      doc.font('Helvetica').text(`• ${[a.title, a.issuer, a.date].filter(Boolean).join(' — ')}`);
+    });
+
+    section(doc, 'Languages', profile.languages, (l) => {
+      doc.font('Helvetica').text(`• ${l.name}${l.proficiency ? ` (${l.proficiency})` : ''}`);
+    });
+
     doc.end();
   });
 }
 
-function section<T>(
-  doc: PdfDoc,
-  title: string,
-  items: T[] | undefined,
-  render: (item: T) => void,
-) {
+function dateRange(start?: string | null, end?: string | null): string {
+  return [start, end].filter(Boolean).join(' – ');
+}
+
+function section<T>(doc: PdfDoc, title: string, items: T[] | undefined, render: (item: T) => void) {
   if (!items?.length) return;
   doc.moveDown(0.5);
   doc.fontSize(14).font('Helvetica-Bold').text(title);

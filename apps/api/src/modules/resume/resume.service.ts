@@ -1,68 +1,80 @@
-import { Injectable, BadRequestException, Inject, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { ParseJobStatus } from '@jobos/database';
 import { QUEUE_NAMES } from '@jobos/shared';
-import { resolveStorageDir } from '@jobos/shared/paths';
+import { resolveUploadFilePath } from '@jobos/shared/paths';
+import type { CareerLibrary } from '@jobos/types';
+import { unlink } from 'fs/promises';
 import { CareerLibraryService } from '../career-library/career-library.service';
 import { UsersRepository } from '../users/users.repository';
 import { ResumeRepository } from './resume.repository';
 import { generateResumePdf } from './pdf-generator';
-import * as fs from 'fs';
-import * as path from 'path';
+import { extractPdfText } from './pdf-text';
+
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const QUEUE_TIMEOUT_MS = 8_000;
 
 @Injectable()
 export class ResumeService {
-  private uploadDir: string;
-  private exportDir: string;
+  private readonly logger = new Logger(ResumeService.name);
 
   constructor(
     @Inject(ResumeRepository) private repository: ResumeRepository,
     @Inject(CareerLibraryService) private careerService: CareerLibraryService,
     @Inject(UsersRepository) private usersRepository: UsersRepository,
     @InjectQueue(QUEUE_NAMES.RESUME_PARSE) private parseQueue: Queue,
-  ) {
-    this.uploadDir = resolveStorageDir('UPLOAD_DIR', './uploads');
-    this.exportDir = resolveStorageDir('EXPORT_DIR', './exports');
-    for (const dir of [this.uploadDir, this.exportDir]) {
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    }
-  }
+  ) {}
 
-  async upload(userId: string, file: Express.Multer.File) {
-    const MAX_FILE_SIZE = 10 * 1024 * 1024;
-    const ALLOWED_MIMES = ['application/pdf'];
-
+  /**
+   * Extracts the text here and hands it over through the database, because the worker may run
+   * on another machine than the API. The PDF itself is never written to disk.
+   */
+  async upload(userId: string, file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('No file provided');
     }
-
-    if (file.size > MAX_FILE_SIZE) {
-      throw new BadRequestException('File too large. Maximum size is 10MB.');
-    }
-
-    if (!ALLOWED_MIMES.includes(file.mimetype)) {
+    // The declared MIME type is chosen by the client; the signature is not.
+    const header = file.buffer.subarray(0, 1024).toString('latin1');
+    if (file.mimetype !== 'application/pdf' || !header.includes('%PDF-')) {
       throw new BadRequestException('Only PDF files are allowed.');
     }
 
-    const fileName = `${Date.now()}-${file.originalname}`;
-    const filePath = path.resolve(this.uploadDir, fileName).replace(/\\/g, '/');
-
-    fs.writeFileSync(filePath, file.buffer);
-
+    const extractedText = await extractPdfText(file.buffer);
     const job = await this.repository.createParseJob({
       userId,
-      fileName: file.originalname,
-      filePath,
+      fileName: file.originalname.slice(0, 255),
       fileSize: file.size,
+      extractedText,
     });
 
-    await this.parseQueue.add('parse', { jobId: job.id, userId, filePath });
+    try {
+      await this.enqueue(job.id, userId);
+    } catch (error) {
+      this.logger.error(`Could not queue parse job ${job.id}: ${String(error)}`);
+      await this.repository.updateParseJob(job.id, {
+        status: ParseJobStatus.Failed,
+        error: 'The processing queue was unavailable. Please upload the file again.',
+      });
+      throw new ServiceUnavailableException(
+        'Resume processing is temporarily unavailable. Please try again shortly.',
+      );
+    }
 
     return job;
   }
 
-  getParseJob(userId: string, id: string) {
-    return this.repository.findParseJob(userId, id);
+  async getParseJob(userId: string, id: string) {
+    const job = await this.repository.findParseJob(userId, id);
+    if (!job) throw new NotFoundException('Parse job not found');
+    return job;
   }
 
   listParseJobs(userId: string) {
@@ -74,68 +86,81 @@ export class ResumeService {
   }
 
   async deleteParseJob(userId: string, id: string) {
-    const job = await this.repository.findParseJob(userId, id);
-    if (!job) throw new NotFoundException('Parse job not found');
+    const filePath = await this.repository.findParseJobFile(userId, id);
+    if (filePath === null) throw new NotFoundException('Parse job not found');
 
-    if (fs.existsSync(job.filePath)) {
+    if (filePath) {
+      // Uploads made by older versions left a file behind.
       try {
-        fs.unlinkSync(job.filePath);
+        await unlink(resolveUploadFilePath(filePath));
       } catch {
-        // file may already be removed
+        // already gone
       }
     }
 
-    await this.repository.deleteParseJob(id);
+    await this.repository.deleteParseJob(userId, id);
     return { id };
   }
 
   async deleteVersion(userId: string, id: string) {
-    const version = await this.repository.findVersion(userId, id);
-    if (!version) throw new NotFoundException('Resume version not found');
-
-    await this.repository.deleteVersion(id);
+    const { count } = await this.repository.deleteVersion(userId, id);
+    if (count === 0) throw new NotFoundException('Resume version not found');
     return { id };
   }
 
   async exportPdf(userId: string) {
-    const [career, user] = await Promise.all([
-      this.careerService.getAll(userId),
-      this.usersRepository.findById(userId),
-    ]);
+    const career = await this.careerService.getAll(userId);
 
     const hasContent =
-      career.experiences.length > 0 ||
-      career.skills.length > 0 ||
-      career.projects.length > 0;
-
+      career.experiences.length > 0 || career.skills.length > 0 || career.projects.length > 0;
     if (!hasContent) {
       throw new BadRequestException('Career Library is empty. Add content before exporting.');
     }
 
-    const buffer = await generateResumePdf(career, user?.name);
     const fileName = `resume-${Date.now()}.pdf`;
-    const filePath = path.join(this.exportDir, `${userId}-${fileName}`);
-    fs.writeFileSync(filePath, buffer);
-
-    await this.repository.createVersion(userId, {
+    const version = await this.repository.createVersion(userId, {
       name: fileName,
       snapshot: career as unknown as Record<string, unknown>,
     });
 
     return {
+      id: version.id,
       fileName,
-      filePath,
-      size: buffer.length,
       downloadPath: `/api/v1/resume/export/download/${fileName}`,
     };
   }
 
-  getExportFile(userId: string, fileName: string) {
-    const safeName = path.basename(fileName);
-    const filePath = path.join(this.exportDir, `${userId}-${safeName}`);
-    if (!fs.existsSync(filePath)) {
-      throw new BadRequestException('Export file not found');
+  /** Renders the saved snapshot on demand, so any API instance can serve any export. */
+  async getExportFile(userId: string, fileName: string) {
+    const [version, user] = await Promise.all([
+      this.repository.findVersionByName(userId, fileName),
+      this.usersRepository.findById(userId),
+    ]);
+    if (!version) throw new NotFoundException('Export not found');
+
+    const buffer = await generateResumePdf(
+      version.snapshot as unknown as CareerLibrary,
+      user?.name,
+    );
+    return { buffer, fileName: version.name.replace(/[^\w.-]/g, '_') };
+  }
+
+  /** BullMQ waits forever for a Redis that is down; fail the request instead. */
+  private async enqueue(jobId: string, userId: string) {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Queue timed out')), QUEUE_TIMEOUT_MS);
+    });
+    const add = this.parseQueue.add(
+      'parse',
+      { jobId, userId },
+      { removeOnComplete: 100, removeOnFail: 100 },
+    );
+    try {
+      await Promise.race([add, timeout]);
+    } finally {
+      clearTimeout(timer);
+      add.catch(() => undefined);
     }
-    return { filePath, fileName: safeName };
   }
 }

@@ -62,11 +62,7 @@ export class CareerLibraryController {
   }
 
   @Patch('projects/:id')
-  updateProject(
-    @CurrentUser() user: User,
-    @Param('id') id: string,
-    @Body() dto: CreateProjectDto,
-  ) {
+  updateProject(@CurrentUser() user: User, @Param('id') id: string, @Body() dto: CreateProjectDto) {
     return this.service.updateProject(user.id, id, dto).then((data) => ({ data }));
   }
 
@@ -81,11 +77,7 @@ export class CareerLibraryController {
   }
 
   @Patch('skills/:id')
-  updateSkill(
-    @CurrentUser() user: User,
-    @Param('id') id: string,
-    @Body() dto: CreateSkillDto,
-  ) {
+  updateSkill(@CurrentUser() user: User, @Param('id') id: string, @Body() dto: CreateSkillDto) {
     return this.service.updateSkill(user.id, id, dto).then((data) => ({ data }));
   }
 

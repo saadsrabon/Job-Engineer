@@ -9,8 +9,13 @@ export const DEFAULT_PAGE_SIZE = 20;
 
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
-/** Low default so OpenRouter 402 checks pass on minimal credit balances. Override via OPENROUTER_RESUME_PARSER_MAX_TOKENS. */
-export const DEFAULT_RESUME_PARSER_MAX_TOKENS = 128;
+export const DEFAULT_RESUME_PARSER_MAX_TOKENS = 4096;
+
+/**
+ * A structured resume never fits in fewer tokens than this. Smaller configured values
+ * (older .env files shipped with 128) guarantee truncated JSON, so they are ignored.
+ */
+export const MIN_RESUME_PARSER_MAX_TOKENS = 1024;
 
 export const DEFAULT_MAX_TOKENS: Record<string, number> = {
   'resume-parser': 4096,
@@ -23,13 +28,13 @@ export const DEFAULT_MAX_TOKENS: Record<string, number> = {
 
 export const DEFAULT_MODELS: Record<string, string> = {
   'resume-parser': 'openai/gpt-4.1-mini',
-  'cover-letter': 'anthropic/claude-3.5-sonnet',
+  'cover-letter': 'openai/gpt-4.1-mini',
   'job-analyzer': 'openai/gpt-4.1-mini',
   'ats-scorer': 'openai/gpt-4.1-mini',
-  'interview-coach': 'anthropic/claude-3.5-sonnet',
+  'interview-coach': 'openai/gpt-4.1-mini',
   'email-writer': 'openai/gpt-4.1-mini',
-  'answer-generator': 'anthropic/claude-3.5-sonnet',
+  'answer-generator': 'openai/gpt-4.1-mini',
   'profile-improver': 'openai/gpt-4.1-mini',
   'skill-gap-analyzer': 'openai/gpt-4.1-mini',
-  'career-advisor': 'anthropic/claude-3.5-sonnet',
+  'career-advisor': 'openai/gpt-4.1-mini',
 };

@@ -13,6 +13,7 @@ export default function AdminPage() {
     queryKey: ['admin-overview'],
     queryFn: () => api.get<AdminOverview>('/admin/overview'),
     retry: false,
+    meta: { handlesError: true },
   });
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;

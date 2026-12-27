@@ -3,7 +3,7 @@
 import { SectionEyebrow } from '@/components/story-chapter-header';
 import { AnalyticsPreview } from '@/components/product-previews/analytics-preview';
 
-export function AnalyticsSection({ embedded = false }: { embedded?: boolean }) {
+export function AnalyticsSection() {
   return (
     <section className="relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-center px-4 py-8 sm:px-8 sm:py-10">
       <div className="mx-auto w-full text-center">

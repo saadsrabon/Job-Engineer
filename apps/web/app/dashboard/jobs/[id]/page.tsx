@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useApiClient } from '@/lib/api';
+import { CoachAnswer } from '@/components/coach-answer';
 import {
   Button,
   Card,
@@ -22,6 +23,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@jobos/ui';
+import { PIPELINE_STAGES } from '@jobos/types';
 import type { AtsScoreResult, JobAnalyzerResult, JobSuggestedQuestions, InterviewRoundItem } from '@jobos/types';
 import { ArrowLeft, X, Sparkles, MessageSquare, Calendar, Pencil, Trash2 } from 'lucide-react';
 
@@ -88,6 +90,7 @@ export default function JobDetailPage() {
   const { data: suggested } = useQuery({
     queryKey: ['job-suggested-questions', id],
     queryFn: () => api.get<JobSuggestedQuestions>(`/interviews/jobs/${id}/suggested`),
+    staleTime: Infinity,
     enabled: Boolean(id),
   });
 
@@ -197,6 +200,10 @@ export default function JobDetailPage() {
     },
   });
 
+  const updateStage = useMutation({
+    mutationFn: (stage: string) => api.patch(`/jobs/${id}/stage`, { stage }),
+  });
+
   const deleteJob = useMutation({
     mutationFn: () => api.delete(`/jobs/${id}`),
     onSuccess: () => {
@@ -222,9 +229,9 @@ export default function JobDetailPage() {
     updateJob.mutate({
       title: editForm.title.trim(),
       company: editForm.company.trim(),
-      location: editForm.location.trim() || undefined,
-      url: editForm.url.trim() || undefined,
-      description: editForm.description.trim() || undefined,
+      location: editForm.location.trim() || null,
+      url: editForm.url.trim() || null,
+      description: editForm.description.trim() || null,
     });
   };
 
@@ -263,7 +270,19 @@ export default function JobDetailPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge>{job.stage}</Badge>
+          <select
+            aria-label="Stage"
+            value={job.stage}
+            disabled={updateStage.isPending}
+            onChange={(e) => updateStage.mutate(e.target.value)}
+            className="h-9 rounded-xl border border-input bg-background px-3 text-sm"
+          >
+            {PIPELINE_STAGES.map((stage) => (
+              <option key={stage} value={stage}>
+                {stage}
+              </option>
+            ))}
+          </select>
           <Button size="sm" variant="outline" className="gap-1" onClick={openEditDialog}>
             <Pencil className="h-3 w-3" />
             Edit
@@ -318,6 +337,7 @@ export default function JobDetailPage() {
                     type="button"
                     onClick={() => removeTagFromJob.mutate(tag.id)}
                     className="ml-1 rounded hover:bg-muted"
+                    aria-label={`Remove tag ${tag.name}`}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -478,10 +498,7 @@ export default function JobDetailPage() {
                   </pre>
                 )}
                 {coachResult?.questionId === q.id && (
-                  <div className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs">
-                    <p className="font-medium">AI Coach</p>
-                    <p className="mt-1 whitespace-pre-wrap">{coachResult.answer}</p>
-                  </div>
+                  <CoachAnswer answer={coachResult.answer} />
                 )}
               </div>
             ))}

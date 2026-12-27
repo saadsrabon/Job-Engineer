@@ -1,10 +1,21 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AutomationService } from './automation.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '@jobos/database';
 import { CreateReminderDto } from './dto/create-reminder.dto';
+import { CompleteReminderDto } from './dto/complete-reminder.dto';
 
 @ApiTags('automation')
 @ApiBearerAuth()
@@ -27,7 +38,7 @@ export class AutomationController {
   completeReminder(
     @CurrentUser() user: User,
     @Param('id') id: string,
-    @Body() body: { completed: boolean },
+    @Body() body: CompleteReminderDto,
   ) {
     return this.service.completeReminder(user.id, id, body.completed ?? true).then((data) => ({
       data,

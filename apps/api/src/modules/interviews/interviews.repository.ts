@@ -42,14 +42,6 @@ export class InterviewsRepository {
     });
   }
 
-  getQuestionsByCompanySlug(slug: string) {
-    return this.prisma.interviewQuestion.findMany({
-      where: { company: { slug } },
-      include: { company: { select: { slug: true, name: true } } },
-      orderBy: { order: 'asc' },
-    });
-  }
-
   findQuestion(id: string) {
     return this.prisma.interviewQuestion.findUnique({
       where: { id },
@@ -148,6 +140,7 @@ export class InterviewsRepository {
 
   updateRound(
     userId: string,
+    jobId: string,
     roundId: string,
     data: {
       title?: string;
@@ -160,7 +153,7 @@ export class InterviewsRepository {
     },
   ) {
     return this.prisma.interviewRound.updateMany({
-      where: { id: roundId, userId },
+      where: { id: roundId, userId, jobId },
       data,
     });
   }
@@ -174,18 +167,23 @@ export class InterviewsRepository {
     });
   }
 
-  getMockQuestions(companySlug?: string, limit = 5) {
+  listQuestionIds(companySlug?: string) {
     return this.prisma.interviewQuestion.findMany({
       where: companySlug ? { company: { slug: companySlug } } : undefined,
-      include: { company: { select: { slug: true, name: true } } },
-      orderBy: { order: 'asc' },
-      take: Math.min(limit * 4, 40),
+      select: { id: true },
     });
   }
 
-  deleteRound(userId: string, roundId: string) {
+  findQuestions(ids: string[]) {
+    return this.prisma.interviewQuestion.findMany({
+      where: { id: { in: ids } },
+      include: { company: { select: { slug: true, name: true } } },
+    });
+  }
+
+  deleteRound(userId: string, jobId: string, roundId: string) {
     return this.prisma.interviewRound.deleteMany({
-      where: { id: roundId, userId },
+      where: { id: roundId, userId, jobId },
     });
   }
 

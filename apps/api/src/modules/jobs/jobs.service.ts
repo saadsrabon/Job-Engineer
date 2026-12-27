@@ -10,8 +10,10 @@ export class JobsService {
     return this.repository.findAll(userId);
   }
 
-  findById(userId: string, id: string) {
-    return this.repository.findById(userId, id);
+  async findById(userId: string, id: string) {
+    const job = await this.repository.findById(userId, id);
+    if (!job) throw new NotFoundException('Job not found');
+    return job;
   }
 
   create(userId: string, data: object) {

@@ -1,6 +1,6 @@
 # Deploy landing + web to Vercel
 
-Frontend-only deployment from this Turborepo. The NestJS API and worker are deployed separately later.
+The API and the worker are separate deployments: the API can run on Vercel (section 6) or a server, the worker always needs a long-running host (section 6e). **Deploy both from the same commit**: the API now sends the resume text through the database, which older workers do not read.
 
 ## Overview
 
@@ -52,9 +52,9 @@ Vercel deploys from Git. Push this repo to GitHub if it is not there already.
    | `NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL` | `/onboarding`                              |
    | `NEXT_PUBLIC_LANDING_URL`             | Landing production URL from step 2         |
    | `NEXT_PUBLIC_API_URL`                 | Optional — defaults to same-origin `/jobos-api` in production |
-   | `API_PROXY_TARGET`                    | `http://2.25.76.201:3011` (Vercel server-side proxy to VPS) |
+   | `API_PROXY_TARGET`                    | Public address of the API (section 6), e.g. `https://job-engineer-api.vercel.app` |
 
-   The web app proxies API calls through `/jobos-api` so HTTPS Vercel can reach the HTTP VPS backend. Do **not** set `NEXT_PUBLIC_API_URL` to `http://2.25.76.201:3011` (browsers block mixed content).
+   The web app proxies API calls through `/jobos-api` so the browser only talks to the web origin. Do **not** set `NEXT_PUBLIC_API_URL` to an `http://` address (browsers block mixed content).
 
 5. Deploy and copy the production URL.
 
@@ -106,7 +106,8 @@ On **`job-engineer-api`** (Production + Preview), set at minimum:
 | `NEXT_PUBLIC_LANDING_URL` | Your landing production URL |
 | `DATABASE_URL` | From Neon integration |
 | `REDIS_URL` | From Upstash integration |
-| `UPLOAD_DIR` | `/tmp/jobos-uploads` |
+| `ADMIN_EMAILS` | Your email. While it is empty nobody can open the admin page |
+| `EXTENSION_IDS` | Chrome extension ID, if you use the extension |
 | AI vars | Copy from root `.env` (`AI_PROVIDER`, `AI_API_KEY`, …) |
 
 Generate a checklist from local `.env`:
@@ -130,9 +131,26 @@ On **`job-engineer-web`** (Production + Preview):
 
 **Redeploy web** after changing env vars.
 
+### 6e. Worker (required for resume parsing)
+
+Vercel functions cannot run the BullMQ worker. Run it on any host that stays up (the VPS below, Railway, Fly.io, …) with the same `DATABASE_URL`, `REDIS_URL` and AI variables as the API:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm db:generate
+pnpm turbo run build --filter=@jobos/worker
+node apps/worker/dist/main.js
+```
+
+Without it, uploads stay on **Pending**.
+
+Vercel also limits request bodies to about 4.5 MB, so larger resumes only upload when the API runs on a server.
+
 ### Alternative: VPS backend
 
-See [`deploy/backend/install-and-run.sh`](deploy/backend/install-and-run.sh) and `scripts/remote-deploy.py`. Set `API_PROXY_TARGET` to your public API base (e.g. `http://YOUR_VPS:3011`) only if the port is reachable from Vercel (firewall + HTTP). Prefer HTTPS or the Vercel-hosted API above.
+See [`deploy/backend/install-and-run.sh`](deploy/backend/install-and-run.sh) and `scripts/remote-deploy.py`. Set `API_PROXY_TARGET` to your public API base (e.g. `http://YOUR_VPS:3011`) only if the port is reachable from Vercel (firewall + HTTP). Prefer HTTPS (nginx + TLS) or the Vercel-hosted API above: over plain HTTP, session tokens and resumes travel unencrypted between Vercel and the server.
+
+Redeploys keep the database password and port already in the server's `.env`. The script checks the SSH host key, so connect once with `ssh` first. It uses your SSH keys unless `JOBOS_SSH_PASSWORD` is set.
 
 ## Troubleshooting
 

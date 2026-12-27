@@ -36,7 +36,7 @@ export default function RemindersPage() {
   });
 
   const { data: jobs } = useQuery({
-    queryKey: ['jobs-list'],
+    queryKey: ['jobs'],
     queryFn: () => api.get<JobOption[]>('/jobs'),
   });
 

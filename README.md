@@ -30,6 +30,21 @@ pnpm db:seed                  # optional demo data
 pnpm dev
 ```
 
+## Checks
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test        # unit tests
+pnpm build
+```
+
+The API end-to-end tests run the real API and worker against a throwaway Postgres and Redis (Clerk and the AI provider are faked). They need a database with the schema pushed and `pnpm build` done first:
+
+```bash
+TEST_DATABASE_URL=postgresql://jobos:jobos@localhost:5432/jobos_test TEST_REDIS_URL=redis://localhost:6379 pnpm test:e2e
+```
+
 ## Docker commands
 
 | Command | Description |

@@ -3,13 +3,14 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { resolveAiConfigPublic } from '@jobos/shared';
 import { AiService } from './ai.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
+import { UserRateLimitGuard } from '../../common/guards/user-rate-limit.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '@jobos/database';
 import { CoachAnswerDto, JobAiDto } from './dto/ai.dto';
 
 @ApiTags('ai')
 @ApiBearerAuth()
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserRateLimitGuard)
 @Controller('ai')
 export class AiController {
   constructor(@Inject(AiService) private service: AiService) {}

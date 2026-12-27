@@ -9,11 +9,7 @@ export class AutomationService {
     return this.repository.listReminders(userId);
   }
 
-  async createReminder(
-    userId: string,
-    jobId: string,
-    data: { title: string; dueAt: string },
-  ) {
+  async createReminder(userId: string, jobId: string, data: { title: string; dueAt: string }) {
     const job = await this.repository.findJob(userId, jobId);
     if (!job) throw new NotFoundException('Job not found');
     return this.repository.createReminder(userId, jobId, {

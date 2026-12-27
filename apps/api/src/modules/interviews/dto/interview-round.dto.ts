@@ -19,12 +19,14 @@ export class CreateInterviewRoundDto {
 
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
   questionIds?: string[];
 }
 
 export class UpdateInterviewRoundDto {
   @IsOptional()
   @IsString()
+  @MinLength(2)
   title?: string;
 
   @IsOptional()
@@ -49,5 +51,6 @@ export class UpdateInterviewRoundDto {
 
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
   questionIds?: string[];
 }

@@ -1,4 +1,4 @@
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@jobos/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@jobos/ui';
 import { Briefcase, FileText, Library, MessageSquare, Send, Trophy, Users } from 'lucide-react';
 
 export function DashboardPreview() {

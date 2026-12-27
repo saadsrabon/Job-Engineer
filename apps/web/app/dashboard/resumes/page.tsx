@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '@/lib/api';
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge, Skeleton } from '@jobos/ui';
@@ -47,6 +47,11 @@ export default function ResumesPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['parse-jobs'] }),
   });
 
+  const downloadVersion = useMutation({
+    mutationFn: (version: ResumeVersion) =>
+      api.download(`/resume/export/download/${encodeURIComponent(version.name)}`, version.name),
+  });
+
   const deleteVersion = useMutation({
     mutationFn: (id: string) => api.delete(`/resume/versions/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['resume-versions'] }),
@@ -64,6 +69,12 @@ export default function ResumesPage() {
       return hasPending ? 3000 : false;
     },
   });
+
+  // The worker fills the Career Library in the background; show it once a parse finishes.
+  const completed = jobs?.filter((job) => job.status === 'Completed').length;
+  useEffect(() => {
+    if (completed) queryClient.invalidateQueries({ queryKey: ['career'] });
+  }, [completed, queryClient]);
 
   const { data: versions, isLoading: versionsLoading } = useQuery({
     queryKey: ['resume-versions'],
@@ -240,6 +251,16 @@ export default function ResumesPage() {
                       {new Date(version.createdAt).toLocaleString()}
                     </p>
                   </div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="ml-auto"
+                    aria-label="Download exported version"
+                    disabled={downloadVersion.isPending}
+                    onClick={() => downloadVersion.mutate(version)}
+                  >
+                    <Download className="h-4 w-4" />
+                  </Button>
                   <Button
                     size="icon"
                     variant="ghost"

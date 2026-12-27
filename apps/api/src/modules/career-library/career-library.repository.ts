@@ -16,22 +16,31 @@ export class CareerLibraryRepository {
       this.prisma.award.findMany({ where: { userId }, orderBy: { order: 'asc' } }),
       this.prisma.language.findMany({ where: { userId }, orderBy: { order: 'asc' } }),
       this.prisma.socialLink.findMany({ where: { userId }, orderBy: { order: 'asc' } }),
-    ]).then(([experiences, projects, education, skills, certificates, awards, languages, socialLinks]) => ({
-      experiences,
-      projects,
-      education,
-      skills,
-      certificates,
-      awards,
-      languages,
-      socialLinks,
-    }));
+    ]).then(
+      ([
+        experiences,
+        projects,
+        education,
+        skills,
+        certificates,
+        awards,
+        languages,
+        socialLinks,
+      ]) => ({
+        experiences,
+        projects,
+        education,
+        skills,
+        certificates,
+        awards,
+        languages,
+        socialLinks,
+      }),
+    );
   }
 
   importParsedData(userId: string, data: Record<string, unknown[]>) {
-    return this.prisma.$transaction(async (tx) =>
-      importParsedCareerData(tx, userId, data),
-    );
+    return this.prisma.$transaction(async (tx) => importParsedCareerData(tx, userId, data));
   }
 
   // Experience CRUD

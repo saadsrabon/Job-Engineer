@@ -24,10 +24,9 @@ function guessCompanyFromTitle(pageTitle: string) {
 }
 
 function extractMainText() {
-  const article = document.querySelector('article');
-  const main = document.querySelector('main');
-  const target = article || main || document.body;
-  return target?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 4000) || undefined;
+  const target = document.querySelector<HTMLElement>('article, main') ?? document.body;
+  // innerText leaves out scripts, styles and hidden elements.
+  return (target.innerText ?? target.textContent)?.replace(/\s+/g, ' ').trim().slice(0, 4000) || undefined;
 }
 
 export function extractGenericJob(): CapturedJob | null {

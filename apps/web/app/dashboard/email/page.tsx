@@ -38,7 +38,7 @@ export default function EmailPage() {
   });
 
   const { data: jobs, isLoading: jobsLoading } = useQuery({
-    queryKey: ['jobs-list-email'],
+    queryKey: ['jobs'],
     queryFn: () => api.get<JobOption[]>('/jobs'),
   });
 

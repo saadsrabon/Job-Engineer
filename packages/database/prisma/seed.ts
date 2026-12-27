@@ -4,10 +4,10 @@ import { seedInterviews } from './seed-interviews';
 
 const DEFAULT_MODELS: Record<string, string> = {
   'resume-parser': 'openai/gpt-4.1-mini',
-  'cover-letter': 'anthropic/claude-3.5-sonnet',
+  'cover-letter': 'openai/gpt-4.1-mini',
   'job-analyzer': 'openai/gpt-4.1-mini',
   'ats-scorer': 'openai/gpt-4.1-mini',
-  'interview-coach': 'anthropic/claude-3.5-sonnet',
+  'interview-coach': 'openai/gpt-4.1-mini',
   'email-writer': 'openai/gpt-4.1-mini',
 };
 
@@ -43,35 +43,37 @@ async function main() {
     },
   });
 
-  await prisma.job.createMany({
-    skipDuplicates: true,
-    data: [
-      {
-        userId: demoUser.id,
-        title: 'Senior Software Engineer',
-        company: 'Linear',
-        location: 'Remote',
-        stage: PipelineStage.Applied,
-        source: 'LinkedIn',
-      },
-      {
-        userId: demoUser.id,
-        title: 'Full Stack Developer',
-        company: 'Stripe',
-        location: 'San Francisco, CA',
-        stage: PipelineStage.Interview,
-        source: 'Company Site',
-      },
-      {
-        userId: demoUser.id,
-        title: 'Frontend Engineer',
-        company: 'Vercel',
-        location: 'Remote',
-        stage: PipelineStage.Saved,
-        source: 'Indeed',
-      },
-    ],
-  });
+  // Jobs have no natural key, so only seed them once per database.
+  const demoJobCount = await prisma.job.count({ where: { userId: demoUser.id } });
+  if (demoJobCount === 0)
+    await prisma.job.createMany({
+      data: [
+        {
+          userId: demoUser.id,
+          title: 'Senior Software Engineer',
+          company: 'Linear',
+          location: 'Remote',
+          stage: PipelineStage.Applied,
+          source: 'LinkedIn',
+        },
+        {
+          userId: demoUser.id,
+          title: 'Full Stack Developer',
+          company: 'Stripe',
+          location: 'San Francisco, CA',
+          stage: PipelineStage.Interview,
+          source: 'Company Site',
+        },
+        {
+          userId: demoUser.id,
+          title: 'Frontend Engineer',
+          company: 'Vercel',
+          location: 'Remote',
+          stage: PipelineStage.Saved,
+          source: 'Indeed',
+        },
+      ],
+    });
 
   console.log('Demo data seeded.');
 

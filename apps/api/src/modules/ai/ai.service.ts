@@ -20,6 +20,7 @@ import {
   INTERVIEW_COACH_SYSTEM_PROMPT,
   buildInterviewCoachUserPrompt,
 } from '@jobos/prompts';
+import { toAtsScore, toCoachAnswer, toJobAnalysis } from './ai-output';
 import { truncate } from '@jobos/utils';
 import { CareerLibraryService } from '../career-library/career-library.service';
 import { JobsRepository } from '../jobs/jobs.repository';
@@ -114,18 +115,20 @@ export class AiService {
     if (!job) throw new NotFoundException('Job not found');
 
     const careerJson = await this.getCareerJson(userId);
-    const output = await this.withAi('ats-scorer', (client) =>
-      client.extractJson<Record<string, unknown>>([
-        { role: 'system', content: ATS_SCORER_SYSTEM_PROMPT },
-        {
-          role: 'user',
-          content: buildAtsScorerUserPrompt(careerJson, {
-            title: job.title,
-            company: job.company,
-            description: job.description,
-          }),
-        },
-      ]),
+    const output = await this.withAi('ats-scorer', async (client) =>
+      toAtsScore(
+        await client.extractJson<unknown>([
+          { role: 'system', content: ATS_SCORER_SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: buildAtsScorerUserPrompt(careerJson, {
+              title: job.title,
+              company: job.company,
+              description: job.description,
+            }),
+          },
+        ]),
+      ),
     );
 
     await this.persistGeneration({
@@ -143,19 +146,21 @@ export class AiService {
     const job = await this.jobsRepository.findById(userId, jobId);
     if (!job) throw new NotFoundException('Job not found');
 
-    const output = await this.withAi('job-analyzer', (client) =>
-      client.extractJson<Record<string, unknown>>([
-        { role: 'system', content: JOB_ANALYZER_SYSTEM_PROMPT },
-        {
-          role: 'user',
-          content: buildJobAnalyzerUserPrompt({
-            title: job.title,
-            company: job.company,
-            description: job.description,
-            location: job.location,
-          }),
-        },
-      ]),
+    const output = await this.withAi('job-analyzer', async (client) =>
+      toJobAnalysis(
+        await client.extractJson<unknown>([
+          { role: 'system', content: JOB_ANALYZER_SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: buildJobAnalyzerUserPrompt({
+              title: job.title,
+              company: job.company,
+              description: job.description,
+              location: job.location,
+            }),
+          },
+        ]),
+      ),
     );
 
     await this.persistGeneration({
@@ -207,18 +212,20 @@ export class AiService {
     if (!question) throw new NotFoundException('Question not found');
 
     const careerJson = await this.getCareerJson(userId);
-    const output = await this.withAi('interview-coach', (client) =>
-      client.extractJson<Record<string, unknown>>([
-        { role: 'system', content: INTERVIEW_COACH_SYSTEM_PROMPT },
-        {
-          role: 'user',
-          content: buildInterviewCoachUserPrompt(
-            question.question,
-            careerJson,
-            question.company?.name,
-          ),
-        },
-      ]),
+    const output = await this.withAi('interview-coach', async (client) =>
+      toCoachAnswer(
+        await client.extractJson<unknown>([
+          { role: 'system', content: INTERVIEW_COACH_SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: buildInterviewCoachUserPrompt(
+              question.question,
+              careerJson,
+              question.company?.name,
+            ),
+          },
+        ]),
+      ),
     );
 
     await this.persistGeneration({

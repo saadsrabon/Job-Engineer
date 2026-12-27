@@ -40,22 +40,36 @@ export function normalizeCompanyName(name: string): string {
     .trim();
 }
 
+/** Shorter names ("X", "IT", "AI") would otherwise match inside unrelated company names. */
+const MIN_PARTIAL_MATCH_LENGTH = 4;
+
 export function resolveCompanySlug(companyName: string, knownSlugs: string[]): string | null {
   const normalized = normalizeCompanyName(companyName);
   if (!normalized) return null;
 
-  if (COMPANY_ALIASES[normalized]) return COMPANY_ALIASES[normalized];
+  const known = new Set(knownSlugs);
+  const compact = normalized.replace(/\s/g, '');
 
+  const exactAlias = COMPANY_ALIASES[normalized];
+  if (exactAlias && known.has(exactAlias)) return exactAlias;
+  if (known.has(compact)) return compact;
+
+  // "bKash Limited" contains the whole words "bkash".
+  const padded = ` ${normalized} `;
   for (const [alias, slug] of Object.entries(COMPANY_ALIASES)) {
-    if (normalized.includes(alias) || alias.includes(normalized)) return slug;
+    if (known.has(slug) && padded.includes(` ${alias} `)) return slug;
+  }
+  for (const slug of knownSlugs) {
+    if (padded.includes(` ${slug} `)) return slug;
   }
 
-  const slugCandidate = normalized.replace(/\s+/g, '');
-  if (knownSlugs.includes(slugCandidate)) return slugCandidate;
-
-  for (const slug of knownSlugs) {
-    if (normalized.includes(slug) || slug.includes(normalized.replace(/\s/g, ''))) {
-      return slug;
+  // "Brain Station" is the start of "brainstation23".
+  if (compact.length >= MIN_PARTIAL_MATCH_LENGTH) {
+    for (const [alias, slug] of Object.entries(COMPANY_ALIASES)) {
+      if (known.has(slug) && alias.replace(/\s/g, '').startsWith(compact)) return slug;
+    }
+    for (const slug of knownSlugs) {
+      if (slug.startsWith(compact)) return slug;
     }
   }
 

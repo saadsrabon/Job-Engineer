@@ -10,7 +10,7 @@ const STEPS = [
   { label: 'Tailored PDF', detail: 'Generated out' },
 ];
 
-export function ResumePipelineSection({ embedded = false }: { embedded?: boolean }) {
+export function ResumePipelineSection() {
   return (
     <section className="relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-center px-4 py-8 sm:px-8 sm:py-10">
       <div className="mx-auto w-full">

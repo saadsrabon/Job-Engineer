@@ -2,6 +2,7 @@ import {
   DEFAULT_MAX_TOKENS,
   DEFAULT_MODELS,
   DEFAULT_RESUME_PARSER_MAX_TOKENS,
+  MIN_RESUME_PARSER_MAX_TOKENS,
   OPENROUTER_BASE_URL,
 } from './constants';
 
@@ -90,6 +91,14 @@ export function resolveAgentModel(agent?: string, explicitModel?: string): strin
 }
 
 export function resolveAgentMaxTokens(agent?: string, explicitMaxTokens?: number): number {
+  const configured = resolveConfiguredMaxTokens(agent, explicitMaxTokens);
+  if (agent === 'resume-parser' && configured < MIN_RESUME_PARSER_MAX_TOKENS) {
+    return DEFAULT_RESUME_PARSER_MAX_TOKENS;
+  }
+  return configured;
+}
+
+function resolveConfiguredMaxTokens(agent?: string, explicitMaxTokens?: number): number {
   if (explicitMaxTokens && explicitMaxTokens > 0) return explicitMaxTokens;
 
   if (agent) {
@@ -130,7 +139,8 @@ export function assertAiConfigured(): ResolvedAiConfig {
 export function resolveResumeParserMaxTokens(envValue?: string): number {
   if (envValue) {
     const parsed = parseInt(envValue, 10);
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    if (Number.isFinite(parsed) && parsed > 0)
+      return resolveAgentMaxTokens('resume-parser', parsed);
   }
   return resolveAgentMaxTokens('resume-parser');
 }

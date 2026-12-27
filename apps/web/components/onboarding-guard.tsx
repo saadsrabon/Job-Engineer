@@ -17,6 +17,7 @@ export function OnboardingGuard({ children }: { children: React.ReactNode }) {
     queryKey: ['user'],
     queryFn: () => api.get<UserProfile>('/users/me'),
     retry: 1,
+    meta: { handlesError: true },
     enabled: isLoaded && isSignedIn,
   });
 

@@ -1,5 +1,5 @@
 import type { CapturedJob } from '../../lib/types';
-import { extractGenericJob, firstText, text } from './generic';
+import { extractGenericJob, firstText } from './generic';
 
 function extractLinkedInDescription() {
   const selectors = [

@@ -1,15 +1,14 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { User } from '@jobos/database';
 
 function adminEmails(): string[] {
-  const fromEnv = process.env.ADMIN_EMAILS?.split(',').map((e) => e.trim().toLowerCase()) ?? [];
+  const fromEnv = (process.env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
   if (fromEnv.length > 0) return fromEnv;
-  return ['demo@jobos.app'];
+  // The demo account is a local convenience; production has no admins until configured.
+  return process.env.NODE_ENV === 'production' ? [] : ['demo@jobos.app'];
 }
 
 @Injectable()

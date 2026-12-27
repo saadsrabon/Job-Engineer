@@ -15,11 +15,7 @@ export class CrmController {
   constructor(@Inject(CrmService) private service: CrmService) {}
 
   @Post('jobs/:jobId/notes')
-  createNote(
-    @CurrentUser() user: User,
-    @Param('jobId') jobId: string,
-    @Body() dto: CreateNoteDto,
-  ) {
+  createNote(@CurrentUser() user: User, @Param('jobId') jobId: string, @Body() dto: CreateNoteDto) {
     return this.service.createNote(user.id, jobId, dto.content).then((data) => ({ data }));
   }
 
@@ -43,11 +39,7 @@ export class CrmController {
   }
 
   @Post('jobs/:jobId/tags/:tagId')
-  addTag(
-    @CurrentUser() user: User,
-    @Param('jobId') jobId: string,
-    @Param('tagId') tagId: string,
-  ) {
+  addTag(@CurrentUser() user: User, @Param('jobId') jobId: string, @Param('tagId') tagId: string) {
     return this.service.addTagToJob(user.id, jobId, tagId).then((data) => ({ data }));
   }
 

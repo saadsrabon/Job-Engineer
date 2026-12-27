@@ -152,12 +152,17 @@ function pause(ms: number) {
 }
 
 export async function runJobAssistant(
-  job: CapturedJob,
-  token: string,
+  saved: SavedJob,
+  getToken: () => Promise<string | null>,
   apiUrl = CONFIG.apiUrl,
 ): Promise<JobAssistantResult> {
-  const saved = await saveJob(job, token, apiUrl);
   const errors: string[] = [];
+  // Session tokens live for about a minute, which is less than all the steps take together.
+  const token = async () => {
+    const value = await getToken();
+    if (!value) throw new Error('Your session expired. Sign in to JobOS again.');
+    return value;
+  };
 
   // Run sequentially to avoid custom gateway concurrency limits.
   let ats: JobAssistantResult['ats'] | undefined;
@@ -167,7 +172,7 @@ export async function runJobAssistant(
   let questions: JobAssistantResult['questions'] | undefined;
 
   try {
-    ats = await scoreAts(saved.id, token, apiUrl);
+    ats = await scoreAts(saved.id, await token(), apiUrl);
   } catch (error) {
     errors.push(error instanceof Error ? error.message : 'ATS score failed');
   }
@@ -175,7 +180,7 @@ export async function runJobAssistant(
   await pause(2000);
 
   try {
-    analysis = await analyzeJob(saved.id, token, apiUrl);
+    analysis = await analyzeJob(saved.id, await token(), apiUrl);
   } catch (error) {
     errors.push(error instanceof Error ? error.message : 'Job analysis failed');
   }
@@ -183,7 +188,7 @@ export async function runJobAssistant(
   await pause(2000);
 
   try {
-    coverLetter = await generateCoverLetter(saved.id, token, apiUrl);
+    coverLetter = await generateCoverLetter(saved.id, await token(), apiUrl);
   } catch (error) {
     errors.push(error instanceof Error ? error.message : 'Cover letter failed');
   }
@@ -191,7 +196,7 @@ export async function runJobAssistant(
   await pause(2000);
 
   try {
-    email = await generateEmail(saved.id, 'networking', token, apiUrl);
+    email = await generateEmail(saved.id, 'networking', await token(), apiUrl);
   } catch (error) {
     errors.push(error instanceof Error ? error.message : 'Email generation failed');
   }
@@ -199,7 +204,7 @@ export async function runJobAssistant(
   await pause(1000);
 
   try {
-    questions = await fetchSuggestedQuestions(saved.id, token, apiUrl);
+    questions = await fetchSuggestedQuestions(saved.id, await token(), apiUrl);
   } catch (error) {
     errors.push(error instanceof Error ? error.message : 'Interview questions failed');
   }
