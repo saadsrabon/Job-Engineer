@@ -1,5 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 import { UsersRepository } from './users.repository';
 import { fetchClerkIdentity, isPlaceholderEmail, placeholderEmail } from './clerk-user';
 

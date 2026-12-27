@@ -5,7 +5,7 @@ import { AiService } from './ai.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { UserRateLimitGuard } from '../../common/guards/user-rate-limit.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 import { CoachAnswerDto, JobAiDto } from './dto/ai.dto';
 
 @ApiTags('ai')

@@ -5,7 +5,7 @@ import {
   HttpStatus,
   Injectable,
 } from '@nestjs/common';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 
 const WINDOW_MS = 60 * 60 * 1000;
 const DEFAULT_LIMIT = 60;

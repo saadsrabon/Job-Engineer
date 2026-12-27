@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @ApiTags('users')

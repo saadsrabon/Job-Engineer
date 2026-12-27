@@ -4,7 +4,7 @@ import { EmailService } from './email.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { UserRateLimitGuard } from '../../common/guards/user-rate-limit.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 import { GenerateEmailDto } from './dto/generate-email.dto';
 
 @ApiTags('email')

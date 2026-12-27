@@ -15,7 +15,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { InterviewsService } from './interviews.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 import { PracticeQuestionDto } from './dto/practice-question.dto';
 import { CreateInterviewRoundDto, UpdateInterviewRoundDto } from './dto/interview-round.dto';
 

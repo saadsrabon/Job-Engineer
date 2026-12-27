@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 
 function adminEmails(): string[] {
   const fromEnv = (process.env.ADMIN_EMAILS ?? '')

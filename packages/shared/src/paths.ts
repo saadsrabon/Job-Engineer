@@ -1,9 +1,17 @@
 import { existsSync } from 'fs';
 import { isAbsolute, resolve } from 'path';
 
+/**
+ * Vercel's bundler evaluates `resolve(process.cwd(), …)` while tracing files and then ships the
+ * whole monorepo with the API, which made its build run out of time. It cannot see through a call.
+ */
+function workingDir(): string {
+  return String(process.cwd());
+}
+
 /** Walk up from cwd until monorepo root (turbo.json or pnpm-workspace.yaml). */
 export function findMonorepoRoot(): string {
-  let dir = process.cwd();
+  let dir = workingDir();
   while (dir !== resolve(dir, '..')) {
     if (
       existsSync(resolve(dir, 'turbo.json')) ||
@@ -13,7 +21,7 @@ export function findMonorepoRoot(): string {
     }
     dir = resolve(dir, '..');
   }
-  return process.cwd();
+  return workingDir();
 }
 
 /** Resolve UPLOAD_DIR (or similar) to an absolute path anchored at monorepo root. */
@@ -39,7 +47,7 @@ export function resolveUploadFilePath(filePath: string): string {
   const candidates = [
     resolve(root, normalized),
     resolve(root, 'apps/api', normalized),
-    resolve(process.cwd(), normalized),
+    resolve(workingDir(), normalized),
   ];
 
   for (const candidate of candidates) {

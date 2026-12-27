@@ -7,7 +7,7 @@
     "dev": "nest start --watch",
     "dev:tsx": "tsx watch src/main.ts",
     "start": "node dist/main",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --module esnext --moduleResolution bundler",
     "test": "jest --testPathIgnorePatterns e2e",
     "test:e2e": "jest --testPathPatterns e2e --runInBand --forceExit"
   },

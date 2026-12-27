@@ -3,12 +3,12 @@ import {
   Post,
   Req,
   Headers,
-  RawBodyRequest,
   BadRequestException,
   Inject,
 } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Request } from 'express';
+import type { Request } from 'express';
 import { Webhook } from 'svix';
 import { UsersRepository } from '../users/users.repository';
 import { identityFromWebhook } from '../users/clerk-user';

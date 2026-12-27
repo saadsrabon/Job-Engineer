@@ -13,7 +13,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CareerLibraryService } from './career-library.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 import { CreateExperienceDto } from './dto/create-experience.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { CreateSkillDto } from './dto/create-skill.dto';

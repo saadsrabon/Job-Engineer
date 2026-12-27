@@ -18,7 +18,7 @@ import { MAX_UPLOAD_BYTES, ResumeService } from './resume.service';
 import { ClerkAuthGuard } from '../../common/guards/clerk-auth.guard';
 import { UserRateLimitGuard } from '../../common/guards/user-rate-limit.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '@jobos/database';
+import type { User } from '@jobos/database';
 
 @ApiTags('resume')
 @ApiBearerAuth()
